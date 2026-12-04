@@ -1,0 +1,131 @@
+<template>
+    <div lwc:if={optionsError} class="slds-text-color_error slds-m-bottom_small" role="alert">{optionsError}</div>
+    <div class="columns">
+        <div>
+            <div class={buildingClass}>
+                <lightning-input
+                    label="Building name"
+                    data-field="buildingName"
+                    value={details.buildingName}
+                    maxlength="30"
+                    required
+                    placeholder="e.g., Front Office"
+                    onchange={handleTextChange}
+                ></lightning-input>
+                <span class="counter" aria-hidden="true">{buildingNameCount}</span>
+            </div>
+
+            <fieldset class={locationTypeClass}>
+                <legend class="question__label"><abbr class="slds-required" title="required">*</abbr>Delivery location type</legend>
+                <div class="tiles">
+                    <template for:each={locationTiles} for:item="tile">
+                        <label key={tile.value} class={tile.className}>
+                            <input
+                                class="visually-hidden"
+                                type="radio"
+                                name="locationType"
+                                value={tile.value}
+                                checked={tile.checked}
+                                onchange={handleLocationTypeChange}
+                            />
+                            <span class="tile__icon"><lightning-icon icon-name={tile.icon} size="xx-small" alternative-text=""></lightning-icon></span>
+                            <span>{tile.value}</span>
+                        </label>
+                    </template>
+                </div>
+                <div lwc:if={locationTypeError} class="question__error" role="alert">Choose a delivery location type.</div>
+            </fieldset>
+
+            <fieldset class={deliveryDaysClass}>
+                <legend class="question__label"><abbr class="slds-required" title="required">*</abbr>Delivery days</legend>
+                <div class="chips">
+                    <template for:each={dayChips} for:item="chip">
+                        <label key={chip.value} class={chip.className}>
+                            <input
+                                class="visually-hidden"
+                                type="checkbox"
+                                value={chip.value}
+                                checked={chip.checked}
+                                onchange={handleDayToggle}
+                            />
+                            {chip.value}
+                        </label>
+                    </template>
+                </div>
+                <div lwc:if={deliveryDaysError} class="question__error" role="alert">Select at least one delivery day.</div>
+            </fieldset>
+
+            <div class={hoursClass}>
+                <c-shipping-address-hours-picker
+                    value={details.hours}
+                    required
+                    onchange={handleHoursChange}
+                ></c-shipping-address-hours-picker>
+            </div>
+        </div>
+
+        <div>
+            <div class={palletsClass}>
+                <c-shipping-address-yes-no
+                    label="Can your delivery location receive pallets at the ground level?"
+                    data-field="palletsAtGround"
+                    value={details.palletsAtGround}
+                    required
+                    onchange={handleRadioChange}
+                ></c-shipping-address-yes-no>
+            </div>
+            <div class={dockClass}>
+                <c-shipping-address-yes-no
+                    label="Does your delivery location have a loading dock?"
+                    data-field="loadingDock"
+                    value={details.loadingDock}
+                    required
+                    onchange={handleRadioChange}
+                ></c-shipping-address-yes-no>
+            </div>
+            <div lwc:if={showPalletJack} class={palletJackClass}>
+                <c-shipping-address-yes-no
+                    label="Does your delivery location have a forklift or pallet jack?"
+                    data-field="palletJack"
+                    value={details.palletJack}
+                    required
+                    onchange={handleRadioChange}
+                ></c-shipping-address-yes-no>
+            </div>
+            <div class={elevatorClass}>
+                <c-shipping-address-yes-no
+                    label="Is there an elevator to move pallets?"
+                    data-field="elevator"
+                    value={details.elevator}
+                    required
+                    onchange={handleRadioChange}
+                ></c-shipping-address-yes-no>
+            </div>
+            <div class={stairsClass}>
+                <!-- Visible label sits outside the narrow input so it can use the full column width;
+                     lightning-input keeps the same label for screen readers. -->
+                <span class="question__label" aria-hidden="true"><abbr class="slds-required" title="required">*</abbr>How many flights of stairs?</span>
+                <lightning-input
+                    class="stairs"
+                    variant="label-hidden"
+                    label="How many flights of stairs?"
+                    data-field="flightsOfStairs"
+                    value={details.flightsOfStairs}
+                    maxlength="10"
+                    required
+                    onchange={handleTextChange}
+                ></lightning-input>
+            </div>
+            <div lwc:if={showVat} class={vatClass}>
+                <lightning-input
+                    label="What is your Value Added Tax (VAT) ID?"
+                    data-field="vatId"
+                    value={details.vatId}
+                    maxlength="25"
+                    required
+                    onchange={handleTextChange}
+                ></lightning-input>
+            </div>
+        </div>
+    </div>
+</template>

@@ -1,0 +1,157 @@
+<template>
+    <template lwc:if={hasAddresses}>
+        <div class="toolbar">
+            <lightning-input
+                class="toolbar__search"
+                type="search"
+                label="Search addresses"
+                variant="label-hidden"
+                placeholder="Search addresses"
+                value={searchTerm}
+                onchange={handleSearch}
+            ></lightning-input>
+            <lightning-combobox
+                class="toolbar__filter"
+                label="Location type"
+                variant="label-hidden"
+                options={typeOptions}
+                value={typeFilter}
+                onchange={handleTypeFilter}
+            ></lightning-combobox>
+            <span class="toolbar__count" aria-live="polite">{countLabel}</span>
+            <span class="toolbar__spacer"></span>
+            <button class="slds-button slds-button_brand toolbar__add" onclick={handleAdd}>
+                <lightning-icon icon-name="utility:add" size="x-small" alternative-text=""></lightning-icon>
+                Add shipping address
+            </button>
+        </div>
+
+        <template lwc:if={hasMatches}>
+            <div class="table-wrap">
+                <table class="addresses">
+                    <caption class="slds-assistive-text">Shipping addresses</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" class="col-building" aria-sort={buildingAriaSort}>
+                                <button class="sort" data-field="building" onclick={handleSort}>
+                                    Building
+                                    <lightning-icon lwc:if={buildingSortIcon} icon-name={buildingSortIcon} size="xx-small" alternative-text=""></lightning-icon>
+                                </button>
+                            </th>
+                            <th scope="col" class="col-address" aria-sort={addressAriaSort}>
+                                <button class="sort" data-field="address" onclick={handleSort}>
+                                    Address
+                                    <lightning-icon lwc:if={addressSortIcon} icon-name={addressSortIcon} size="xx-small" alternative-text=""></lightning-icon>
+                                </button>
+                            </th>
+                            <th scope="col" class="col-receiving">Receiving</th>
+                            <th scope="col" class="col-days">Delivery days &amp; hours</th>
+                            <th scope="col" class="col-orders">Orders</th>
+                            <th scope="col" class="col-action-head"><span class="slds-assistive-text">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template for:each={visibleRows} for:item="row">
+                            <tr key={row.id} class={row.rowClass}>
+                                <td>
+                                    <span class="name">{row.displayName}</span>
+                                    <span lwc:if={row.hasType} class="type" title={row.locationType}>
+                                        <lightning-icon icon-name={row.typeIcon} size="xx-small" alternative-text=""></lightning-icon>
+                                        {row.typeLabel}
+                                    </span>
+                                </td>
+                                <td>
+                                    {row.street1}
+                                    <template lwc:if={row.street2}><br />{row.street2}</template>
+                                    <br />{row.cityLine}
+                                    <template lwc:if={row.isVerified}>
+                                        <span class="verify">
+                                            <lightning-icon icon-name="utility:success" size="xx-small" alternative-text=""></lightning-icon>
+                                            {row.verifiedLabel}
+                                        </span>
+                                    </template>
+                                    <template lwc:else>
+                                        <span class="verify verify_no">
+                                            <lightning-icon icon-name="utility:warning" size="xx-small" alternative-text=""></lightning-icon>
+                                            {row.verifiedLabel}
+                                        </span>
+                                    </template>
+                                </td>
+                                <td class="col-receiving">
+                                    <template lwc:if={row.isMissing}>
+                                        <span class="flag">Details missing</span>
+                                    </template>
+                                    <template lwc:else>
+                                        <dl class="receiving">
+                                            <dt>Dock</dt><dd>{row.dockText}</dd>
+                                            <dt>Pallets</dt><dd>{row.palletText}</dd>
+                                            <dt>Elevator</dt><dd>{row.elevatorText}</dd>
+                                        </dl>
+                                    </template>
+                                </td>
+                                <td>
+                                    <span class="days" aria-hidden="true">
+                                        <template for:each={row.dayPills} for:item="day">
+                                            <span key={day.key} class={day.className}>{day.label}</span>
+                                        </template>
+                                    </span>
+                                    <span class="slds-assistive-text">{row.daysAssistiveText}</span>
+                                    <span lwc:if={row.hours} class="muted hours">{row.hours}</span>
+                                </td>
+                                <td class="col-orders">
+                                    <template lwc:if={row.hasOpenOrders}>
+                                        <span class="flag">{row.openOrdersLabel}</span>
+                                    </template>
+                                    <template lwc:else>
+                                        <span class="muted" aria-label="No open orders">—</span>
+                                    </template>
+                                </td>
+                                <td class="col-action">
+                                    <button
+                                        class="slds-button slds-button_neutral row-action"
+                                        data-id={row.id}
+                                        data-mode={row.actionMode}
+                                        aria-label={row.actionAssistiveLabel}
+                                        onclick={handleRowAction}
+                                    >{row.actionLabel}</button>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+                <div lwc:if={showPager} class="pager">
+                    <span>{rangeLabel}</span>
+                    <nav class="pager__pages" aria-label="Pages">
+                        <button class="pager__page" aria-label="Previous page" disabled={isFirstPage} onclick={handlePreviousPage}>‹</button>
+                        <template for:each={pageButtons} for:item="button">
+                            <button
+                                key={button.page}
+                                class={button.className}
+                                data-page={button.page}
+                                aria-label={button.ariaLabel}
+                                aria-current={button.ariaCurrent}
+                                onclick={handlePage}
+                            >{button.page}</button>
+                        </template>
+                        <button class="pager__page" aria-label="Next page" disabled={isLastPage} onclick={handleNextPage}>›</button>
+                    </nav>
+                </div>
+            </div>
+        </template>
+        <template lwc:else>
+            <div class="no-match">No addresses match your search.</div>
+        </template>
+    </template>
+
+    <template lwc:else>
+        <div class="empty">
+            <lightning-icon icon-name="utility:package" size="medium" alternative-text=""></lightning-icon>
+            <h2 class="empty__title">No shipping addresses yet</h2>
+            <p class="empty__text">Add the first place we should deliver your materials. We can't ship to P.O. boxes.</p>
+            <button class="slds-button slds-button_brand toolbar__add" onclick={handleAdd}>
+                <lightning-icon icon-name="utility:add" size="x-small" alternative-text=""></lightning-icon>
+                Add shipping address
+            </button>
+        </div>
+    </template>
+</template>

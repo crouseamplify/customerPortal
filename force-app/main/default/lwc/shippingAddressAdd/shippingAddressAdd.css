@@ -1,0 +1,69 @@
+@import 'c/shippingAddressStyles';
+
+.address-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+/* Right column: verification panel, then the P.O. box notice. */
+.address-aside {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.address-aside .alert {
+    margin: 0;
+}
+
+/* Verification panel, filled from the Visualforce page's postMessage. */
+.status {
+    padding: 1rem;
+    border: 1px solid var(--sa-border);
+    border-radius: var(--sa-radius);
+    background: var(--sa-surface-alt);
+}
+
+.status__label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.status__state {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin: 0.4rem 0 0.6rem;
+    font-weight: 600;
+}
+
+.status__dot {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    background: var(--dxp-g-neutral-2, #b2aeaa);
+}
+
+.status_ok .status__state {
+    color: var(--sa-success);
+}
+
+.status_ok .status__dot {
+    background: var(--sa-success);
+}
+
+.status__detail {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    white-space: pre-line;
+}
+
+@container (max-width: 760px) {
+    .address-columns {
+        grid-template-columns: 1fr;
+    }
+}

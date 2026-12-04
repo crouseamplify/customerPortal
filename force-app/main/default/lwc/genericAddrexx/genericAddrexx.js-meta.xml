@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>58.0</apiVersion>
+    <isExposed>true</isExposed>
+    <masterLabel>Generic Address Validation</masterLabel>
+    <description>Reusable address validation component that works with any object using Addrexx integration</description>
+    <targets>
+        <target>lightning__FlowScreen</target>
+        <target>lightning__RecordPage</target>
+        <target>lightning__AppPage</target>
+    </targets>
+    <targetConfigs>
+        <targetConfig targets="lightning__FlowScreen">
+            <!-- Input Properties -->
+            <property name="label" type="String" label="Label" description="Label for the address component. Defaults to 'Address' if empty" role="inputOnly" default="Address"/>
+            <property name="required" type="Boolean" label="(DNU) Required" description="Do not use. Reserved for backwards compatibility." role="inputOnly" default="false"/>
+            <property name="streetLine1" type="String" label="Street Line 1" description="First line of street address" role="inputOnly"/>
+            <property name="streetLine2" type="String" label="Street Line 2" description="Second line of street address" role="inputOnly"/>
+            <property name="city" type="String" label="City" description="City name" role="inputOnly"/>
+            <property name="state" type="String" label="State/Province" description="State or Province" role="inputOnly"/>
+            <property name="postalCode" type="String" label="Postal Code" description="ZIP or Postal Code" role="inputOnly"/>
+            <property name="country" type="String" label="Country" description="Country name" role="inputOnly"/>
+            
+            <!-- Output Properties -->
+            <property name="validatedStreetLine1" type="String" label="Validated Street Line 1" description="Validated first line of street address" role="outputOnly"/>
+            <property name="validatedStreetLine2" type="String" label="Validated Street Line 2" description="Validated second line of street address" role="outputOnly"/>
+            <property name="validatedCity" type="String" label="Validated City" description="Validated city name" role="outputOnly"/>
+            <property name="validatedState" type="String" label="Validated State/Province" description="Validated state or province" role="outputOnly"/>
+            <property name="validatedPostalCode" type="String" label="Validated Postal Code" description="Validated ZIP or postal code" role="outputOnly"/>
+            <property name="validatedCountry" type="String" label="Validated Country" description="Validated country name" role="outputOnly"/>
+            <property name="validatedLastVerified" type="String" label="Last Verified Date" description="Date and time when address was last verified" role="outputOnly"/>
+            <property name="validatedAddressStatus" type="String" label="Address Status" description="Status of address validation" role="outputOnly"/>
+            <property name="validationComplete" type="Boolean" label="Validation Complete" description="Whether validation was completed successfully" role="outputOnly"/>
+            <property name="formattedAddress" type="String" label="Formatted Address" description="Full address formatted for display, with layout adjusted based on whether a state/province is present" role="outputOnly"/>
+        </targetConfig>
+    </targetConfigs>
+</LightningComponentBundle>

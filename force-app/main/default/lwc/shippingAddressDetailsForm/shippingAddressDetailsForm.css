@@ -1,0 +1,148 @@
+:host {
+    --sa-brand: var(--dxp-g-brand, #0169e4);
+    --sa-brand-tint: color-mix(in srgb, var(--sa-brand) 8%, var(--dxp-g-root, #fff));
+    --sa-border: var(--dxp-s-form-element-color-border, var(--dxp-g-neutral-2, #b2aeaa));
+    --sa-muted: var(--dxp-g-neutral-3, #76716b);
+    --sa-error: var(--dxp-g-destructive, #c23934);
+
+    display: block;
+    container-type: inline-size;
+}
+
+.columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 1.25rem;
+}
+
+.question {
+    position: relative;
+    margin: 0 0 1.1rem;
+    padding: 0;
+    border: 0;
+}
+
+.question__label {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-size: var(--dxp-s-form-element-label-font-size, 0.8125rem);
+    color: var(--dxp-s-form-element-label-color, inherit);
+}
+
+.question__error {
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+    color: var(--sa-error);
+}
+
+.counter {
+    position: absolute;
+    top: 0;
+    right: 0;
+    font-size: 0.75rem;
+    color: var(--sa-muted);
+}
+
+.stairs {
+    max-width: 8rem;
+}
+
+/* Location type tiles and day chips: native radios/checkboxes styled as tiles and chips. */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* Every row as tall as the tallest tile, so a wrapped label doesn't make one row taller. */
+    grid-auto-rows: 1fr;
+    gap: 0.5rem;
+}
+
+.tile,
+.chip {
+    position: relative;
+    cursor: pointer;
+    border: 1px solid var(--sa-border);
+    background: var(--dxp-g-root, #fff);
+    font-size: 0.8125rem;
+}
+
+.tile {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.55rem 0.6rem;
+    border-radius: 4px;
+}
+
+/* Icon in an outlined circle, like the Amplify app's list icons. */
+.tile__icon {
+    --tile-icon-color: var(--dxp-g-root-contrast, #20242f);
+
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 1.5px solid var(--tile-icon-color);
+    border-radius: 50%;
+    background: var(--dxp-g-root, #fff);
+}
+
+.tile__icon lightning-icon {
+    --slds-c-icon-color-foreground-default: var(--tile-icon-color);
+}
+
+.tile_selected .tile__icon {
+    --tile-icon-color: var(--sa-brand);
+}
+
+.tile_selected {
+    border-color: var(--sa-brand);
+    box-shadow: inset 0 0 0 1px var(--sa-brand);
+    background: var(--sa-brand-tint);
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.chip {
+    padding: 0.3rem 0.8rem;
+    border-radius: 1rem;
+}
+
+.chip_selected {
+    border-color: var(--sa-brand);
+    background: var(--sa-brand);
+    color: var(--dxp-g-brand-contrast, #fff);
+}
+
+.tile:focus-within,
+.chip:focus-within {
+    outline: 2px solid var(--sa-brand);
+    outline-offset: 2px;
+}
+
+@container (max-width: 760px) {
+    .columns {
+        grid-template-columns: 1fr;
+    }
+}
+
+@container (max-width: 480px) {
+    .tiles {
+        grid-template-columns: 1fr 1fr;
+    }
+}

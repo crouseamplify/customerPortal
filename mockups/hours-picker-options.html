@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Options · Delivery hours picker</title>
+<style>
+:root { --brand: #0169e4; --border: #dddbda; --muted: #706e6b; --warn: #e65100; --ok: #2e7d32; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px; font-family: -apple-system, "Salesforce Sans", "Segoe UI", Helvetica, Arial, sans-serif; color: #181818; background: #f3f3f3; }
+h1 { font-size: 1.5rem; font-weight: 400; margin: 0 0 4px; }
+.lede { margin: 0 0 20px; color: #3e3e3c; font-size: .875rem; max-width: 90ch; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
+.opt { background: #fff; border: 1px solid var(--border); border-radius: 6px; display: flex; flex-direction: column; }
+.opt header { padding: 12px 16px; border-bottom: 1px solid #eee; }
+.opt header b { display: block; font-size: 1rem; }
+.opt header span { font-size: .75rem; color: var(--muted); }
+.demo { padding: 16px; flex: 1; }
+.meta { padding: 12px 16px; border-top: 1px solid #eee; background: #fafaf9; font-size: .75rem; line-height: 1.5; border-radius: 0 0 6px 6px; }
+.meta .pro::before { content: "＋ "; color: var(--ok); font-weight: 700; }
+.meta .con::before { content: "－ "; color: var(--warn); font-weight: 700; }
+.meta .lwc { margin-top: 6px; color: var(--muted); }
+.meta code { font-size: .6875rem; }
+.lbl { display: block; font-size: .8125rem; font-weight: 600; margin-bottom: 6px; }
+.req { color: #c23934; margin-right: 2px; }
+.row { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.field { display: flex; flex-direction: column; gap: 3px; font-size: .75rem; color: var(--muted); }
+input[type=time], select { height: 2rem; padding: 0 .5rem; border: 1px solid #c9c9c9; border-radius: 4px; font: inherit; font-size: .875rem; color: #181818; background: #fff; }
+.dash { padding-bottom: 7px; color: var(--muted); }
+.saved { margin-top: 12px; font-size: .75rem; color: var(--muted); }
+.saved code { color: #181818; background: #f3f3f3; padding: 1px 5px; border-radius: 3px; }
+.err { margin-top: 6px; font-size: .75rem; color: #c23934; display: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.chip { border: 1px solid #c9c9c9; border-radius: 1rem; padding: .3rem .75rem; font: inherit; font-size: .8125rem; background: #fff; cursor: pointer; }
+.chip small { color: var(--muted); }
+.chip.on { background: var(--brand); border-color: var(--brand); color: #fff; } .chip.on small { color: #dbe8ff; }
+.custom { display: none; } .custom.show { display: block; }
+.days { width: 100%; border-collapse: collapse; font-size: .8125rem; }
+.days td { padding: 4px 0; } .days td:first-child { width: 3.2rem; font-weight: 600; }
+.days select { height: 1.75rem; font-size: .8125rem; }
+.copy { font-size: .75rem; color: var(--brand); cursor: pointer; background: none; border: 0; padding: 0; margin-top: 6px; }
+.flag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 3px; background: #fff3e0; color: var(--warn); font-size: .6875rem; font-weight: 700; }
+.rec { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 3px; background: #e8f5e0; color: var(--ok); font-size: .6875rem; font-weight: 700; }
+.note { margin-top: 20px; padding: 12px 14px; border: 1px dashed #d8c27a; border-radius: 6px; background: #fffbea; color: #5c4b00; font-size: .8125rem; line-height: 1.5; max-width: 110ch; }
+</style>
+</head>
+<body>
+<h1>Delivery hours: picker options</h1>
+<p class="lede">Each option replaces the free-text "What hours can you receive your order?" field. A–C save the same text as today (e.g. <code>7:30 AM – 3:00 PM</code>) into <code>Hours_of_Operation__c</code> (text, 45 characters), so no field changes and nothing downstream breaks. D needs a data-model change.</p>
+
+<div class="grid">
+
+ <!-- A -->
+ <section class="opt" data-opt="A">
+  <header><b>A · From / To time inputs</b><span>Two native time pickers</span></header>
+  <div class="demo">
+   <span class="lbl"><span class="req">*</span>What hours can you receive deliveries?</span>
+   <div class="row">
+    <label class="field">From<input type="time" step="900" value="07:30" data-a="from"></label>
+    <span class="dash">–</span>
+    <label class="field">To<input type="time" step="900" value="15:00" data-a="to"></label>
+   </div>
+   <div class="err" data-a="err">End time must be after start time.</div>
+   <div class="saved">Saves: <code data-a="out"></code></div>
+  </div>
+  <div class="meta">
+   <div class="pro">Simplest to build; one standard component</div>
+   <div class="pro">Phones show their native time wheel</div>
+   <div class="con">Desktop picker looks different in each browser</div>
+   <div class="con">Typing times is fiddly for some users</div>
+   <div class="lwc">LWC: two <code>lightning-input type="time"</code> with <code>step="900"</code> (15 min)</div>
+  </div>
+ </section>
+
+ <!-- B -->
+ <section class="opt" data-opt="B">
+  <header><b>B · From / To dropdowns</b><span>Fixed list of times in 30-minute steps</span></header>
+  <div class="demo">
+   <span class="lbl"><span class="req">*</span>What hours can you receive deliveries?</span>
+   <div class="row">
+    <label class="field">From<select data-b="from"></select></label>
+    <span class="dash">–</span>
+    <label class="field">To<select data-b="to"></select></label>
+   </div>
+   <div class="err" data-b="err">End time must be after start time.</div>
+   <div class="saved">Saves: <code data-b="out"></code></div>
+  </div>
+  <div class="meta">
+   <div class="pro">Same look on every browser; matches other dropdowns</div>
+   <div class="pro">Only realistic times (6:00 AM–6:00 PM); "To" list can start after "From"</div>
+   <div class="pro">Easy with a mouse, keyboard, or touch</div>
+   <div class="pro">Staging: 99.3% of entered times are on the hour or half hour, and 99.6% fall within 6 AM–6 PM</div>
+   <div class="lwc">LWC: two <code>lightning-combobox</code> with generated options</div>
+  </div>
+ </section>
+
+ <!-- C -->
+ <section class="opt" data-opt="C">
+  <header><b>C · Common windows + custom</b> <span class="rec">Suggested</span><span>Presets for the usual answers; B's dropdowns for anything else</span></header>
+  <div class="demo">
+   <span class="lbl"><span class="req">*</span>What hours can you receive deliveries?</span>
+   <div class="chips" data-c="chips">
+    <button class="chip on" data-v="08:00-15:00">8 AM – 3 PM</button>
+    <button class="chip" data-v="08:00-14:00">8 AM – 2 PM</button>
+    <button class="chip" data-v="08:00-16:00">8 AM – 4 PM</button>
+    <button class="chip" data-v="09:00-14:00">9 AM – 2 PM</button>
+    <button class="chip" data-v="09:00-15:00">9 AM – 3 PM</button>
+    <button class="chip" data-v="custom">Custom…</button>
+   </div>
+   <div class="custom" data-c="custom">
+    <div class="row">
+     <label class="field">From<select data-c="from"></select></label>
+     <span class="dash">–</span>
+     <label class="field">To<select data-c="to"></select></label>
+    </div>
+   </div>
+   <div class="saved">Saves: <code data-c="out"></code></div>
+  </div>
+  <div class="meta">
+   <div class="pro">Most people answer with one click</div>
+   <div class="pro">Custom still covers odd schedules</div>
+   <div class="pro">The 5 presets are the top answers in Staging and cover 62% of 16,900 active addresses in one click</div>
+   <div class="con">Slightly more to build; presets need agreement</div>
+   <div class="lwc">LWC: chips (like the delivery-day chips) + two <code>lightning-combobox</code></div>
+  </div>
+ </section>
+
+ <!-- D -->
+ <section class="opt" data-opt="D">
+  <header><b>D · Hours per delivery day</b> <span class="flag">Data change</span><span>A From/To for each selected day</span></header>
+  <div class="demo">
+   <span class="lbl"><span class="req">*</span>What hours can you receive deliveries?</span>
+   <table class="days" data-d="tbl"></table>
+   <button class="copy" data-d="copy">Copy Monday's hours to all days</button>
+   <div class="saved">Saves: <code data-d="out"></code></div>
+  </div>
+  <div class="meta">
+   <div class="pro">Handles different hours on different days</div>
+   <div class="con">Longest form; most sites have the same hours every day</div>
+   <div class="con">Doesn't fit 45 characters: needs a longer field or per-day fields, and a check of what reads <code>Hours_of_Operation__c</code> (allocations copy it)</div>
+   <div class="lwc">LWC: one row of comboboxes per selected day</div>
+  </div>
+ </section>
+
+</div>
+
+<div class="note"><b>What people enter today (Staging, 16,938 active addresses with hours):</b><br>
+• <b>97% are a single time range</b>, written in about 2,000 different ways ("8AM-3PM", "8-3", "8:00-3:00", "9A-2P"…). All of these can be read and shown in the new picker when editing.<br>
+• <b>Top windows:</b> 8–3 (25%), 8–2 (12%), 8–4 (10%), 9–2 (9%), 9–3 (6%), 8–2:30 (5%). Times are on the hour (85%) or half hour (14%); 15/45-minute times are under 1%.<br>
+• <b>About 3% are not a range:</b> "Any / Anytime / All day", date windows ("July 17 – July 29…"), or day-specific hours ("Monday – Thursday 8 am to 3 pm").<br>
+• <b>About 3% add notes after the range:</b> time zones (CST/EST/PST/MST), closure dates ("no deliveries week of…", summer closures), and on-site contact names and phone numbers.<br>
+<b>So:</b> a picker fits almost everyone, but people are using this field for notes. If we take free text away, those notes need a home: an optional "Delivery notes" field (doesn't exist today) for closures and site contacts. Time zone can be implied by the address. "Any time" could be one more preset chip.</div>
+
+<script>
+const fmt = v => { const [h, m] = v.split(':').map(Number); const ap = h < 12 ? 'AM' : 'PM'; const hh = ((h + 11) % 12) + 1; return `${hh}:${String(m).padStart(2, '0')} ${ap}`; };
+const range = (a, b) => `${fmt(a)} – ${fmt(b)}`;
+const times = (() => { const out = []; for (let h = 6; h <= 18; h++) for (const m of [0, 30]) { if (h === 18 && m) break; out.push(`${String(h).padStart(2, '0')}:${m ? '30' : '00'}`); } return out; })();
+const fill = (sel, val) => { sel.innerHTML = times.map(t => `<option value="${t}"${t === val ? ' selected' : ''}>${fmt(t)}</option>`).join(''); };
+
+// A
+const aFrom = document.querySelector('[data-a=from]'), aTo = document.querySelector('[data-a=to]');
+const aUpd = () => { const bad = aTo.value <= aFrom.value; document.querySelector('[data-a=err]').style.display = bad ? 'block' : 'none'; document.querySelector('[data-a=out]').textContent = bad ? '—' : range(aFrom.value, aTo.value); };
+aFrom.oninput = aTo.oninput = aUpd; aUpd();
+
+// B
+const bFrom = document.querySelector('[data-b=from]'), bTo = document.querySelector('[data-b=to]');
+fill(bFrom, '07:30'); fill(bTo, '15:00');
+const bUpd = () => { const bad = bTo.value <= bFrom.value; document.querySelector('[data-b=err]').style.display = bad ? 'block' : 'none'; document.querySelector('[data-b=out]').textContent = bad ? '—' : range(bFrom.value, bTo.value); };
+bFrom.onchange = bTo.onchange = bUpd; bUpd();
+
+// C
+const cFrom = document.querySelector('[data-c=from]'), cTo = document.querySelector('[data-c=to]');
+fill(cFrom, '09:00'); fill(cTo, '14:00');
+let cVal = '08:00-15:00';
+const cUpd = () => { const [a, b] = cVal === 'custom' ? [cFrom.value, cTo.value] : cVal.split('-'); document.querySelector('[data-c=out]').textContent = b > a ? range(a, b) : '—'; };
+document.querySelector('[data-c=chips]').onclick = e => { const c = e.target.closest('.chip'); if (!c) return; document.querySelectorAll('[data-c=chips] .chip').forEach(x => x.classList.toggle('on', x === c)); cVal = c.dataset.v; document.querySelector('[data-c=custom]').classList.toggle('show', cVal === 'custom'); cUpd(); };
+cFrom.onchange = cTo.onchange = cUpd; cUpd();
+
+// D
+const dDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+const tbl = document.querySelector('[data-d=tbl]');
+tbl.innerHTML = dDays.map(d => `<tr><td>${d}</td><td><select data-day="${d}" data-k="from"></select> – <select data-day="${d}" data-k="to"></select></td></tr>`).join('');
+tbl.querySelectorAll('select').forEach(s => fill(s, s.dataset.k === 'from' ? (s.dataset.day === 'Fri' ? '08:00' : '07:30') : (s.dataset.day === 'Fri' ? '12:00' : '15:00')));
+const dUpd = () => { document.querySelector('[data-d=out]').textContent = dDays.map(d => `${d} ${fmt(tbl.querySelector(`[data-day=${d}][data-k=from]`).value).replace(':00', '')}–${fmt(tbl.querySelector(`[data-day=${d}][data-k=to]`).value).replace(':00', '')}`).join('; '); const len = document.querySelector('[data-d=out]').textContent.length; document.querySelector('[data-d=out]').title = len + ' characters'; };
+tbl.onchange = dUpd; dUpd();
+document.querySelector('[data-d=copy]').onclick = () => { const f = tbl.querySelector('[data-day=Mon][data-k=from]').value, t = tbl.querySelector('[data-day=Mon][data-k=to]').value; tbl.querySelectorAll('[data-k=from]').forEach(s => s.value = f); tbl.querySelectorAll('[data-k=to]').forEach(s => s.value = t); dUpd(); };
+</script>
+</body>
+</html>

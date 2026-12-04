@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yes / No toggle options</title>
+<style>
+    :root {
+        --berry: #9c0d63;
+        --berry-dark: #5e083b;
+        --text: #20242f;
+        --muted: #76716b;
+        --border: #c9c7c5;
+        --error: #ba0517;
+    }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        padding: 2rem;
+        font-family: "Benton Sans", "Salesforce Sans", Arial, sans-serif;
+        color: var(--text);
+        background: #fff;
+    }
+    h1 { font-size: 1.5rem; font-weight: 400; margin: 0 0 0.25rem; }
+    .intro { color: var(--muted); margin: 0 0 2rem; font-size: 0.875rem; }
+    .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 2rem; }
+    .option { border: 1px solid #e5e3e1; border-radius: 8px; padding: 1.25rem; }
+    .option h2 { font-size: 1rem; margin: 0 0 0.25rem; }
+    .option > p { font-size: 0.8125rem; color: var(--muted); margin: 0 0 1.25rem; }
+    .state { font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 1rem 0 0.4rem; }
+
+    /* Question wrapper, same as the form */
+    fieldset { border: 0; margin: 0; padding: 0; }
+    legend { font-weight: 700; font-size: 0.9375rem; margin-bottom: 0.5rem; padding: 0; }
+    legend abbr { color: var(--error); text-decoration: none; margin-right: 2px; }
+    .error-text { color: var(--error); font-size: 0.75rem; margin-top: 0.3rem; }
+
+    /* Real radio inputs, visually hidden; the label is the button. */
+    .visually-hidden {
+        position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+        overflow: hidden; clip: rect(0 0 0 0); border: 0;
+    }
+
+    /* ---------- Option A: pill segmented control, no separator ---------- */
+    .seg {
+        display: inline-flex;
+        padding: 3px;
+        gap: 3px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: #fff;
+    }
+    .seg label {
+        min-width: 4rem;
+        padding: 0.35rem 1.1rem;
+        border-radius: 999px;
+        text-align: center;
+        font-size: 0.9375rem;
+        cursor: pointer;
+        transition: background-color 120ms, color 120ms;
+    }
+    .seg label:hover { background: color-mix(in srgb, var(--berry) 8%, #fff); }
+    .seg input:checked + span { color: #fff; }
+    .seg label:has(input:checked) { background: var(--berry); color: #fff; }
+    .seg label:has(input:checked):hover { background: var(--berry-dark); }
+    .seg label:has(input:focus-visible) { outline: 2px solid var(--berry); outline-offset: 2px; }
+    .seg.is-error { border-color: var(--error); box-shadow: 0 0 0 1px var(--error); }
+
+    /* ---------- Option B: two separate buttons with a gap ---------- */
+    .pair { display: inline-flex; gap: 0.5rem; }
+    .pair label {
+        min-width: 4.5rem;
+        padding: 0.4rem 1.1rem;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        text-align: center;
+        font-size: 0.9375rem;
+        cursor: pointer;
+        background: #fff;
+        transition: background-color 120ms, border-color 120ms, color 120ms;
+    }
+    .pair label:hover { border-color: var(--berry); }
+    .pair label:has(input:checked) { background: var(--berry); border-color: var(--berry); color: #fff; }
+    .pair label:has(input:checked):hover { background: var(--berry-dark); border-color: var(--berry-dark); }
+    .pair label:has(input:focus-visible) { outline: 2px solid var(--berry); outline-offset: 2px; }
+    .pair.is-error label { border-color: var(--error); }
+
+    /* ---------- Option C: Amplify "View by" toggle (values from the live app) ---------- */
+    .amp {
+        position: relative;
+        z-index: 0;
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: 1fr;
+        width: max-content;
+        padding: 3.5px;
+        border-radius: 999px;
+        background: rgb(233, 233, 233);
+        font-size: 14px;
+    }
+    .amp label {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 34px;
+        padding: 0 1.25rem;
+        border-radius: 999px;
+        font-weight: 500;
+        line-height: 22.4px;
+        color: rgb(32, 36, 47);
+        cursor: pointer;
+        transition: background-color 0.2s linear, box-shadow 0.2s linear;
+    }
+    .amp label:hover { background: rgba(0, 0, 0, 0.05); }
+    .amp label:has(input:checked) { cursor: default; background: transparent; }
+    /* The white pill: one shape behind the first option that slides to the selected one. */
+    .amp label:first-of-type::after {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        top: 3.5px;
+        left: 3.5px;
+        width: calc((100% - 7px) / var(--count, 2));
+        height: 34px;
+        box-sizing: border-box;
+        border: 1px solid #c9c7c5;
+        border-radius: 999px;
+        background: #fff;
+        pointer-events: none;
+        transition: transform 0.2s ease-in-out;
+    }
+    .amp:has(label:nth-of-type(2) input:checked) label:first-of-type::after { transform: translateX(100%); }
+    .amp:has(label:nth-of-type(3) input:checked) label:first-of-type::after { transform: translateX(200%); }
+    .amp label:has(input:focus-visible) { box-shadow: 0 0 0 .125em #fff, 0 0 0 .3125em var(--berry); }
+    .amp.is-error { box-shadow: 0 0 0 1px var(--error); }
+    .amp-row { display: flex; align-items: center; gap: 0.75rem; font-size: 14px; }
+
+    /* ---------- Current (for comparison) ---------- */
+    .current { display: inline-flex; border: 1px solid #747474; border-radius: 4px; overflow: hidden; }
+    .current label { min-width: 4rem; padding: 0.35rem 1rem; text-align: center; font-size: 0.9375rem; cursor: pointer; }
+    .current label + label { border-left: 1px solid #747474; }
+    .current label:has(input:checked) { background: #0176d3; color: #fff; }
+</style>
+</head>
+<body>
+    <h1>Yes / No toggle options</h1>
+    <p class="intro">Click the buttons and use Tab and the arrow keys to try them. Each one uses real radio inputs, so keyboard, screen reader and required checks work the same as today.</p>
+
+    <div class="options">
+        <section class="option">
+            <h2>C · Amplify toggle (from the live app)</h2>
+            <p>Matches the "View by" control: gray track, white pill slides to the selected answer. Neutral colors; purple only on keyboard focus.</p>
+
+            <div class="state">Not answered</div>
+            <fieldset>
+                <legend><abbr title="required">*</abbr>Does your delivery location have a loading dock?</legend>
+                <div class="amp" style="--count: 2">
+                    <label><input class="visually-hidden" type="radio" name="c0" value="Yes">Yes</label>
+                    <label><input class="visually-hidden" type="radio" name="c0" value="No">No</label>
+                </div>
+            </fieldset>
+
+            <div class="state">Yes selected</div>
+            <fieldset>
+                <legend><abbr title="required">*</abbr>Can your delivery location receive pallets at the ground level?</legend>
+                <div class="amp" style="--count: 2">
+                    <label><input class="visually-hidden" type="radio" name="c2" value="Yes" checked>Yes</label>
+                    <label><input class="visually-hidden" type="radio" name="c2" value="No">No</label>
+                </div>
+            </fieldset>
+
+            <div class="state">No selected</div>
+            <fieldset>
+                <legend><abbr title="required">*</abbr>Is there an elevator to move pallets?</legend>
+                <div class="amp" style="--count: 2">
+                    <label><input class="visually-hidden" type="radio" name="c3" value="Yes">Yes</label>
+                    <label><input class="visually-hidden" type="radio" name="c3" value="No" checked>No</label>
+                </div>
+            </fieldset>
+
+            <div class="state">Left blank on save</div>
+            <fieldset>
+                <legend><abbr title="required">*</abbr>Is there an elevator to move pallets?</legend>
+                <div class="amp is-error" style="--count: 2">
+                    <label><input class="visually-hidden" type="radio" name="c4" value="Yes">Yes</label>
+                    <label><input class="visually-hidden" type="radio" name="c4" value="No">No</label>
+                </div>
+                <div class="error-text">Complete this field.</div>
+            </fieldset>
+
+            <div class="state">Reference: three options, like "View by"</div>
+            <div class="amp-row">
+                <span>View by</span>
+                <div class="amp" style="--count: 3">
+                    <label><input class="visually-hidden" type="radio" name="c5" value="p" checked>Program</label>
+                    <label><input class="visually-hidden" type="radio" name="c5" value="s">School</label>
+                    <label><input class="visually-hidden" type="radio" name="c5" value="t">Staff</label>
+                </div>
+            </div>
+        </section>
+
+        <section class="option">
+            <h2>A · Pill segmented control (purple fill)</h2>
+            <p>One rounded track with no separator. The selected option fills purple and turns darker on hover.</p>
+
+            <div class="state">Not answered</div>
+            <fieldset>
+                <legend><abbr title="required">*</abbr>Does your delivery location have a loading dock?</legend>
+                <div class="seg">
+                    <label><input class="visually-hidden" type="radio" name="a1" value="Yes">Yes</label>
+                    <label><input class="visually-hidden" type="radio" name="a1" value="No">No</label>
+                </div>
+            </fieldset>
+
+            <div class="state">Yes selected</div>
+            <fieldset>
+                <legend><abbr title="required">*</abbr>Can your delivery location receive pallets at the ground level?</legend>
+                <div class="seg">
+                    <label><input class="visually-hidden" type="radio" name="a2" value="Yes" checked>Yes</label>
+                    <label><input class="visually-hidden" type="radio" name="a2" value="No">No</label>
+                </div>
+            </fieldset>
+
+            <div class="state">No selected</div>
+            <fieldset>
+                <legend><abbr title="required">*</abbr>Is there an elevator to move pallets?</legend>
+                <div class="seg">
+                    <label><input class="visually-hidden" type="radio" name="a3" value="Yes">Yes</label>
+                    <label><input class="visually-hidden" type="radio" name="a3" value="No" checked>No</label>
+                </div>
+            </fieldset>
+
+            <div class="state">Left blank on save</div>
+            <fieldset>
+                <legend><abbr title="required">*</abbr>Is there an elevator to move pallets?</legend>
+                <div class="seg is-error">
+                    <label><input class="visually-hidden" type="radio" name="a4" value="Yes">Yes</label>
+                    <label><input class="visually-hidden" type="radio" name="a4" value="No">No</label>
+                </div>
+                <div class="error-text">Complete this field.</div>
+            </fieldset>
+        </section>
+
+        <section class="option">
+            <h2>B · Two separate buttons</h2>
+            <p>Each answer is its own button with a small gap, so there is no shared edge.</p>
+
+            <div class="state">Not answered</div>
+            <fieldset>
+                <legend><abbr title="required">*</abbr>Does your delivery location have a loading dock?</legend>
+                <div class="pair">
+                    <label><input class="visually-hidden" type="radio" name="b1" value="Yes">Yes</label>
+                    <label><input class="visually-hidden" type="radio" name="b1" value="No">No</label>
+                </div>
+            </fieldset>
+
+            <div class="state">Yes selected</div>
+            <fieldset>
+                <legend><abbr title="required">*</abbr>Can your delivery location receive pallets at the ground level?</legend>
+                <div class="pair">
+                    <label><input class="visually-hidden" type="radio" name="b2" value="Yes" checked>Yes</label>
+                    <label><input class="visually-hidden" type="radio" name="b2" value="No">No</label>
+                </div>
+            </fieldset>
+
+            <div class="state">No selected</div>
+            <fieldset>
+                <legend><abbr title="required">*</abbr>Is there an elevator to move pallets?</legend>
+                <div class="pair">
+                    <label><input class="visually-hidden" type="radio" name="b3" value="Yes">Yes</label>
+                    <label><input class="visually-hidden" type="radio" name="b3" value="No" checked>No</label>
+                </div>
+            </fieldset>
+
+            <div class="state">Left blank on save</div>
+            <fieldset>
+                <legend><abbr title="required">*</abbr>Is there an elevator to move pallets?</legend>
+                <div class="pair is-error">
+                    <label><input class="visually-hidden" type="radio" name="b4" value="Yes">Yes</label>
+                    <label><input class="visually-hidden" type="radio" name="b4" value="No">No</label>
+                </div>
+                <div class="error-text">Complete this field.</div>
+            </fieldset>
+        </section>
+
+        <section class="option">
+            <h2>Current, for comparison</h2>
+            <p>Lightning radio button group as it renders today: shared separator, and the selected color stays blue.</p>
+
+            <div class="state">Yes selected</div>
+            <fieldset>
+                <legend><abbr title="required">*</abbr>Can your delivery location receive pallets at the ground level?</legend>
+                <div class="current">
+                    <label><input class="visually-hidden" type="radio" name="c1" value="Yes" checked>Yes</label>
+                    <label><input class="visually-hidden" type="radio" name="c1" value="No">No</label>
+                </div>
+            </fieldset>
+        </section>
+    </div>
+</body>
+</html>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <isExposed>false</isExposed>
+    <masterLabel>Shipping Address Yes/No</masterLabel>
+    <description>Yes/No question as a segmented toggle (gray track, sliding white pill), matching the Amplify "View by" control.</description>
+</LightningComponentBundle>

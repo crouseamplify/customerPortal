@@ -1,0 +1,548 @@
+<apex:page controller="GenericAddressValidationController" 
+           lightningStylesheets="true" 
+           showHeader="false">
+
+<apex:slds />
+
+<script type='text/javascript'>
+    // Required by Addrexx
+    orgId = '{!$Organization.Id}';
+
+    var lastSentData = null;
+    var validationLocked = false;
+    var statusAssertInterval = null;
+    var statusWatcherInterval = null;
+
+    // Only zip and country changes reset the validated state — these define the
+    // fundamental address location. Street Line 1 is supplemental; Addrexx controls
+    // its own street re-validation via SOAP, and the status watcher will catch any
+    // new "Verified" signal. For international addresses Addrexx may not write
+    // "Verified" after street validation, so treating street as a primary unlock
+    // field causes international addresses to get stuck in "Needs Validation".
+    var PRIMARY_FIELDS = ['zip_1', 'country-1'];
+
+    // ── Initialization ──────────────────────────────────────────────────────
+
+    function addStreetReentryPrompt() {
+        var street1Field = document.querySelector('[addrexxid="street1_1"]');
+        if (!street1Field) return;
+
+        var streetValue = '{!JSENCODE(originalStreetLine1)}';
+        if (!streetValue || streetValue.trim() === '') {
+            var urlParams = new URLSearchParams(window.location.search);
+            streetValue = urlParams.get('streetLine1') || '';
+        }
+        if (!streetValue || streetValue.trim() === '') return;
+        if (document.querySelector('.street-reentry-prompt')) return;
+
+        var promptDiv = document.createElement('div');
+        promptDiv.className = 'street-reentry-prompt';
+        promptDiv.style.cssText = 'color:#080707;font-size:0.75rem;font-weight:700;line-height:1.25;margin-bottom:0.25rem;';
+        promptDiv.textContent = 'Please re-enter the street address to validate: ' +
+            streetValue.replace(/[\r\n]+/g, ' ').trim();
+        street1Field.parentNode.insertBefore(promptDiv, street1Field);
+    }
+
+    function updateInitialStatus() {
+        var statusField = document.querySelector('[addrexxid="addrexx_status_1"]');
+        var lastVerifiedField = document.querySelector('[addrexxid="addrexx_lastverifiedtime_1"]');
+        var streetValue = '{!JSENCODE(originalStreetLine1)}';
+
+        if (statusField) {
+            statusField.value = (streetValue && streetValue.trim() !== '')
+                ? 'Please re-enter street address to validate'
+                : 'Not Validated';
+        }
+        if (lastVerifiedField) lastVerifiedField.value = 'Not Verified';
+
+        sendCurrentFieldValues(true);
+    }
+
+    // ── Validation state ────────────────────────────────────────────────────
+
+    /**
+     * Called by startStatusWatcher() when Addrexx writes a status containing 'verified'.
+     * Locks validation and polls for 3s so Flow receives Addrexx's auto-filled fields
+     * (expanded zip, city, state) as they settle.
+     */
+    function markAsValidated() {
+        if (validationLocked) return;
+
+        var lastVerifiedField = document.querySelector('[addrexxid="addrexx_lastverifiedtime_1"]');
+        var now = new Date();
+        if (lastVerifiedField) {
+            lastVerifiedField.value = now.toLocaleDateString('en-US');
+            lastVerifiedField.dataset.isoValue = now.toISOString();
+        }
+
+        validationLocked = true;
+        window.recentValidation = Date.now();
+        sendCurrentFieldValues(true);
+
+        // Keep sending while locked so Addrexx's auto-populated fields (city, expanded zip)
+        // are picked up. sendCurrentFieldValues() deduplicates — only posts on actual changes.
+        clearInterval(statusAssertInterval);
+        var count = 0;
+        statusAssertInterval = setInterval(function() {
+            count++;
+            if (count > 10 || !validationLocked) {
+                clearInterval(statusAssertInterval);
+                statusAssertInterval = null;
+                return;
+            }
+            sendCurrentFieldValues(false);
+        }, 300);
+    }
+
+    /**
+     * Resets validation when the user manually changes a primary address field.
+     * Safe to write to addrexx_status_1 here because Addrexx only updates that
+     * field during autocomplete validation, not during manual keystroke entry.
+     */
+    function unlockValidation() {
+        validationLocked = false;
+        clearInterval(statusAssertInterval);
+        statusAssertInterval = null;
+
+        var statusField = document.querySelector('[addrexxid="addrexx_status_1"]');
+        if (statusField) statusField.value = 'Needs Validation';
+
+        sendCurrentFieldValues(false);
+    }
+
+    // ── Status watcher ──────────────────────────────────────────────────────
+
+    /**
+     * Polls addrexx_status_1 every 300ms. Addrexx is the sole owner of this field;
+     * our code never writes to it inside this loop. Calls markAsValidated() once
+     * Addrexx signals success with any status containing 'verified' (case-insensitive),
+     * handling accumulated values like "City manually entered; Verified".
+     */
+    function startStatusWatcher() {
+        if (statusWatcherInterval) return;
+        statusWatcherInterval = setInterval(function() {
+            var statusField = document.querySelector('[addrexxid="addrexx_status_1"]');
+            if (!statusField) return;
+            if (!statusField.value.toLowerCase().includes('verified')) return;
+
+            if (!validationLocked) {
+                markAsValidated();
+            } else {
+                // Already validated; Addrexx may have updated fields after street
+                // re-validation — pick up any changes (dedup prevents extra postMessages).
+                sendCurrentFieldValues(false);
+            }
+        }, 300);
+    }
+
+    // ── postMessage interface ───────────────────────────────────────────────
+
+    function fieldVal(selector) {
+        var el = document.querySelector(selector);
+        return (el && el.value.trim() !== '') ? el.value.trim() : '';
+    }
+
+    /**
+     * Builds a formatted address string with layout conditional on state presence:
+     *   With state:    Street1 / Street2? / City, State Zip Country
+     *   Without state: Street1 / Street2? / City / Zip / Country
+     */
+    function buildFormattedAddress() {
+        var street1 = fieldVal('[addrexxid="street1_1"]');
+        var street2 = fieldVal('[addrexxid="street2_1"]');
+        var city    = fieldVal('[addrexxid="city_1"]');
+        var state   = fieldVal('[addrexxid="state_1"]');
+        var zip     = fieldVal('[addrexxid="zip_1"]');
+        var country = fieldVal('[addrexxid="country-1"]');
+
+        var lines = [];
+        if (street1) lines.push(street1);
+        if (street2) lines.push(street2);
+
+        if (state) {
+            // City, State Zip on one line; country always on its own line
+            var lastLine = city ? city + ', ' + state : state;
+            if (zip) lastLine += ' ' + zip;
+            lines.push(lastLine);
+        } else {
+            // No state — city and zip each on their own line
+            if (city) lines.push(city);
+            if (zip)  lines.push(zip);
+        }
+        if (country) lines.push(country);
+
+        return lines.join('\n');
+    }
+
+    /**
+     * Sends current field values to the parent LWC via postMessage.
+     * While validationLocked, reports addressStatus:'Validated' regardless of
+     * what Addrexx may have written to the DOM status field during post-processing.
+     */
+    function sendCurrentFieldValues(force) {
+        var lastVerifiedField = document.querySelector('[addrexxid="addrexx_lastverifiedtime_1"]');
+        var statusField = document.querySelector('[addrexxid="addrexx_status_1"]');
+
+        var dateForFlow = 'Not Verified';
+        if (lastVerifiedField && lastVerifiedField.value !== 'Not Verified') {
+            dateForFlow = lastVerifiedField.dataset.isoValue || lastVerifiedField.value;
+        }
+
+        var currentData = {
+            action: 'addressValidated',
+            streetLine1: fieldVal('[addrexxid="street1_1"]'),
+            streetLine2: fieldVal('[addrexxid="street2_1"]'),
+            city: fieldVal('[addrexxid="city_1"]'),
+            state: fieldVal('[addrexxid="state_1"]'),
+            postalCode: fieldVal('[addrexxid="zip_1"]'),
+            country: fieldVal('[addrexxid="country-1"]'),
+            lastVerified: dateForFlow,
+            addressStatus: validationLocked ? 'Validated' : (statusField ? statusField.value : 'Not Validated'),
+            formattedAddress: buildFormattedAddress()
+        };
+
+        var dataString = JSON.stringify(currentData);
+        if (!force && lastSentData === dataString) return;
+        lastSentData = dataString;
+        window.parent.postMessage(currentData, '*');
+    }
+
+    function validateCurrentAddressData() {
+        var statusField = document.querySelector('[addrexxid="addrexx_status_1"]');
+        var currentStatus = validationLocked ? 'Validated' : (statusField ? statusField.value : 'Not Validated');
+        var isValid = currentStatus === 'Validated';
+        var errorMessage = '';
+
+        if (!isValid) {
+            if (currentStatus === 'Not Validated' || currentStatus === 'Not Verified') {
+                errorMessage = 'Address has not been validated. Please enter an address and select from the validation suggestions.';
+            } else if (currentStatus === 'Please re-enter street address to validate') {
+                errorMessage = 'Please re-enter the street address to validate it.';
+            } else {
+                errorMessage = 'Address needs validation. Please enter the address and select from the validation suggestions.';
+            }
+        }
+
+        window.parent.postMessage({
+            action: 'validationResult',
+            isValid: isValid,
+            errorMessage: errorMessage,
+            currentStatus: currentStatus
+        }, '*');
+    }
+
+    window.addEventListener('message', function(event) {
+        if (event.data === 'captureValues' || event.data === 'captureLatestValues') {
+            sendCurrentFieldValues(true);
+        } else if (event.data === 'validateAddress') {
+            validateCurrentAddressData();
+        }
+    });
+
+    // ── Input handler ───────────────────────────────────────────────────────
+
+    // event.isTrusted distinguishes genuine user keystrokes (true) from Addrexx's
+    // programmatic field writes (false, dispatched via jQuery .val()/.trigger()).
+    // isTrusted guards only the unlockValidation path — Addrexx's autocomplete
+    // selection writes (untrusted) should still trigger sendCurrentFieldValues so
+    // Flow receives the fully-populated value (e.g. "United States", full street)
+    // rather than the partial text the user had typed.
+    document.addEventListener('input', function(event) {
+        if (!event.target.hasAttribute('addrexxid')) return;
+
+        var fieldId = event.target.getAttribute('addrexxid');
+
+        // Only genuine user keystrokes can unlock validation.
+        // Grace period (1500ms) covers Addrexx's own field reformatting after
+        // an autocomplete selection (zip expansion, city auto-fill, etc.).
+        if (event.isTrusted && PRIMARY_FIELDS.indexOf(fieldId) !== -1 && validationLocked) {
+            var timeSince = Date.now() - (window.recentValidation || 0);
+            if (timeSince < 1500) return;
+            unlockValidation();
+            return;
+        }
+
+        // Both trusted user input and Addrexx's field writes update the sent values.
+        clearTimeout(window.validationTimeout);
+        window.validationTimeout = setTimeout(function() {
+            sendCurrentFieldValues(false);
+        }, 300);
+    });
+
+    // ── Boot ────────────────────────────────────────────────────────────────
+
+    window.addEventListener('load', function() {
+        setTimeout(function() {
+            addStreetReentryPrompt();
+            updateInitialStatus();
+            startStatusWatcher();
+        }, 2000);
+    });
+</script>
+
+<style>
+    /* Remove all borders and headers */
+    body .bPageBlock, .slds-vf-scope .bPageBlock {
+        border: none !important;
+        box-shadow: none !important;
+        background: transparent !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    /* Override Salesforce built-in common.css/extended.css table cell borders */
+    .bPageBlock .detailList tr td,
+    .bPageBlock .detailList tr th {
+        border: none !important;
+        border-bottom: none !important;
+    }
+
+    /* Hide page block title */
+    .bPageBlock .pbTitle {
+        display: none !important;
+    }
+
+    /* Hide section header */
+    .pbSubheader {
+        display: none !important;
+    }
+
+    /* Remove section borders and padding */
+    .bPageBlock {
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .bPageBlock .pbBody {
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .bPageBlock .pbBody .pbSubsection {
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+    }
+
+    form.slds-form-element {
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    /* Stack labels above fields like Flow components */
+    .bPageBlock .pbBody .labelCol {
+        display: block !important;
+        width: 100% !important;
+        text-align: left !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    /* Style labels to match SLDS form element labels */
+    .bPageBlock .pbBody .labelCol label {
+        display: block !important;
+    }
+
+    .bPageBlock .pbBody .dataCol {
+        display: block !important;
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-sizing: border-box !important;
+    }
+
+    /* Full width inputs with Flow styling */
+    .slds-input {
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    /* Ensure parent container has relative positioning for dialog */
+.bPageBlock, .slds-form-element {
+    position: relative !important;
+}
+
+    /* Change table layout to stacked */
+    .bPageBlock .pbBody table {
+        border: none !important;
+        border-collapse: collapse !important;
+        width: 100% !important;
+    }
+
+    .bPageBlock .pbBody table td {
+        border: none !important;
+        padding: 0 !important;
+        display: block !important;
+        width: 100% !important;
+    }
+
+    .bPageBlock .pbBody table tr {
+        border: none !important;
+        display: block !important;
+        width: 100% !important;
+        margin-bottom: 0 !important;
+        box-sizing: border-box !important;
+    }
+
+    /* Hide button section entirely */
+    .pbBottomButtons, .pbButton {
+        display: none !important;
+    }
+
+    /* Override any Salesforce default styling */
+    body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: transparent !important;
+        font-family: 'Salesforce Sans', Arial, sans-serif !important;
+        overflow: hidden !important;
+    }
+
+    .slds-scope:not(html), .slds-scope body {
+        font-size: 1rem;
+        background: transparent !important;
+    }
+
+    /* Status field styling - non-editable but scriptable */
+    .slds-input.status-field {
+        background-color: transparent !important;
+        color: inherit !important;
+        cursor: default !important;
+        user-select: none !important;
+        pointer-events: none !important;
+        border: none !important;
+    }
+
+    .slds-input.status-field:focus {
+        box-shadow: none !important;
+        border: none !important;
+    }
+
+    /* Form container */
+    /* .slds-form-element {
+        background: transparent !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    .slds-scope a:active, .slds-scope a:hover {
+        color: white !important;
+    } */
+
+    /* Ensure iframe content doesn't overflow */
+    html, body {
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    /* Addrexx dialog container-relative sizing */
+.ui-dialog {
+    width: auto !important;
+    max-width: 95% !important;
+    min-width: 300px !important;
+    position: absolute !important;
+    top: 50% !important;
+    left: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    z-index: 9999 !important;
+    margin: 0 !important;
+}
+
+/* Ensure dialog content is responsive */
+.ui-dialog .ui-dialog-content {
+    max-width: 100% !important;
+    overflow-wrap: break-word !important;
+    word-wrap: break-word !important;
+}
+
+/* Make dialog buttons responsive */
+.ui-dialog .ui-dialog-buttonpane {
+    text-align: center !important;
+    padding: 0.5rem !important;
+}
+
+.ui-dialog .ui-dialog-buttonpane button {
+    margin: 0.25rem !important;
+    min-width: 80px !important;
+}
+
+/* Scrollable autocomplete dropdown */
+.ui-autocomplete {
+    max-height: 150px !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+}
+
+/* Override jQuery UI autocomplete hover/active text color */
+.ui-autocomplete .ui-menu-item-wrapper.ui-state-active,
+.ui-menu .ui-menu-item-wrapper.ui-state-active,
+.ui-autocomplete .ui-menu-item-wrapper:hover,
+.ui-menu-item > .ui-state-focus,
+.ui-menu-item > .ui-state-active {
+    color: #ffffff !important;
+}
+
+
+/* ── Shipping address layout (differs from GenericAddressValidation) ── */
+
+/* Space between fields */
+.bPageBlock .pbBody table tr {
+    margin-bottom: 0.75rem !important;
+}
+
+/* Labels: regular weight, like the portal form labels */
+.bPageBlock .pbBody .labelCol,
+.bPageBlock .pbBody .labelCol label {
+    font-weight: 400 !important;
+    font-size: 0.875rem !important;
+    color: #3e3e3c !important;
+}
+
+.bPageBlock .pbBody .labelCol {
+    margin-bottom: 0.25rem !important;
+}
+
+/* Last Verified Date and Address Status stay on the page (Addrexx writes to them and the
+   postMessage reads them) but are hidden; the LWC shows verification in its own panel. */
+.bPageBlock .pbBody table tr:has([addrexxid="addrexx_lastverifiedtime_1"]),
+.bPageBlock .pbBody table tr:has([addrexxid="addrexx_status_1"]) {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0 0 0 0) !important;
+    white-space: nowrap !important;
+}
+
+</style>
+
+<!-- Load Addrexx JavaScript library -->
+<apex:includeScript value="https://xxredda.s3.amazonaws.com/amplify/loaderP_dev.js" loadOnReady="true"/>
+
+<!-- Password-manager and browser autofill are turned off on the address inputs: their popups
+     cover the Addrexx suggestion list (notably when only one suggestion is shown). -->
+<apex:outputPanel >
+    <apex:form styleClass="slds-form-element" html-autocomplete="off">
+        <apex:pageMessages />
+        
+        <apex:pageBlock >
+            <apex:pageBlockSection columns="1" collapsible="false">
+                <apex:inputText value="{!country}" html-addrexxid="country-1" html-autocomplete="off" html-data-1p-ignore="true" html-data-lpignore="true" html-data-bwignore="true" html-data-form-type="other" label="Country" styleClass="slds-input" />
+                <apex:inputText value="{!postalCode}" html-addrexxid="zip_1" html-autocomplete="off" html-data-1p-ignore="true" html-data-lpignore="true" html-data-bwignore="true" html-data-form-type="other" label="Zip/Postal Code" styleClass="slds-input"/>
+                <apex:inputText value="{!city}" html-addrexxid="city_1" html-autocomplete="off" html-data-1p-ignore="true" html-data-lpignore="true" html-data-bwignore="true" html-data-form-type="other" label="City" styleClass="slds-input"/>
+                <apex:inputText value="{!state}" html-addrexxid="state_1" html-autocomplete="off" html-data-1p-ignore="true" html-data-lpignore="true" html-data-bwignore="true" html-data-form-type="other" label="State/Province" styleClass="slds-input"/>
+                <apex:inputText value="{!streetLine1}" html-addrexxid="street1_1" html-autocomplete="off" html-data-1p-ignore="true" html-data-lpignore="true" html-data-bwignore="true" html-data-form-type="other" label="Street Line 1" styleClass="slds-input" />
+                <apex:inputText value="{!streetLine2}" html-addrexxid="street2_1" html-autocomplete="off" html-data-1p-ignore="true" html-data-lpignore="true" html-data-bwignore="true" html-data-form-type="other" label="Street Line 2" styleClass="slds-input"/>
+                <apex:inputText value="{!lastVerified}" html-addrexxid="addrexx_lastverifiedtime_1" label="Last Verified Date" styleClass="slds-input status-field" tabindex="-1" />
+                <apex:inputText value="{!addressStatus}" html-addrexxid="addrexx_status_1" label="Address Status" styleClass="slds-input status-field" tabindex="-1" />
+                <apex:inputHidden value="{!streetLine1}" html-addrexxid="addressS_1"/>
+            </apex:pageBlockSection>
+        </apex:pageBlock>
+    </apex:form>
+</apex:outputPanel>
+
+</apex:page>

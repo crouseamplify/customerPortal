@@ -1,0 +1,16 @@
+<template>
+    <lightning-layout-item lwc:if={label} size="12" class="form-header">
+        <legend class="slds-form-element__label slds-form-element__legend">
+            {label}
+        </legend>
+    </lightning-layout-item>
+    <lightning-layout-item size="12" class="iframe">
+        <iframe height="450" width="100%" src={iframeSrc} title={frameTitle}
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+                style="
+                    border: hidden;
+                    max-width: 100%;
+                    overflow: hidden;
+                "></iframe>
+    </lightning-layout-item>
+</template>

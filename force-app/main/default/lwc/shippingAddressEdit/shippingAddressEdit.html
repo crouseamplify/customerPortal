@@ -1,0 +1,92 @@
+<template>
+    <div class="busy">
+        <lightning-spinner lwc:if={isLoading} alternative-text="Loading address" size="medium"></lightning-spinner>
+        <lightning-spinner lwc:if={isBusy} alternative-text="Saving" size="medium"></lightning-spinner>
+
+        <div lwc:if={showBreadcrumb} class="crumbs">
+            <button class="link-button" onclick={handleCancel}>Shipping addresses</button> / Edit details
+        </div>
+        <h1 class="page-title">{title}</h1>
+
+        <div lwc:if={loadError} class="alert alert_error" role="alert">
+            <lightning-icon icon-name="utility:error" size="x-small" alternative-text=""></lightning-icon>
+            <div>
+                <strong>We couldn't open this address</strong>{loadError}
+                <div class="slds-m-top_x-small"><button class="link-button" onclick={handleCancel}>Back to shipping addresses</button></div>
+            </div>
+        </div>
+
+        <template lwc:if={isReady}>
+            <div lwc:if={isComplete} class="alert alert_warn">
+                <lightning-icon icon-name="utility:warning" size="x-small" alternative-text=""></lightning-icon>
+                <div><strong>Some required details are missing</strong>Answer the required questions so we can deliver to this site.</div>
+            </div>
+
+            <div class="summary">
+                <div>
+                    <div class="summary__name">{address.buildingName}</div>
+                    <div class="summary__address">
+                        {address.street1}
+                        <template lwc:if={address.street2}><br />{address.street2}</template>
+                        <br />{cityLine}
+                        <br />{address.country}
+                    </div>
+                    <template lwc:if={isVerified}>
+                        <span class="verify">
+                            <lightning-icon icon-name="utility:success" size="xx-small" alternative-text=""></lightning-icon>
+                            {verifiedLabel}
+                        </span>
+                    </template>
+                    <template lwc:else>
+                        <span class="verify verify_no">
+                            <lightning-icon icon-name="utility:warning" size="xx-small" alternative-text=""></lightning-icon>
+                            {verifiedLabel}
+                        </span>
+                    </template>
+                </div>
+                <div lwc:if={showBreadcrumb} class="summary__aside">
+                    Need to change the street address?
+                    <button class="link-button" onclick={handleAddNew}>Add a new shipping address</button> instead.
+                </div>
+            </div>
+
+            <div lwc:if={showOpenOrdersWarning} class="alert alert_warn">
+                <lightning-icon icon-name="utility:warning" size="x-small" alternative-text=""></lightning-icon>
+                <div>
+                    <strong>{openOrdersHeading}</strong>
+                    Saving updates those orders to use these details. You'll need to reconfirm the delivery details for those sites before submitting. Orders you've already submitted won't change.
+                </div>
+            </div>
+
+            <section class="section">
+                <div class="section__head"><h2 class="section-title">Site details</h2></div>
+                <div class="section__body">
+                    <c-shipping-address-details-form
+                        lwc:ref="form"
+                        value={details}
+                        show-vat={address.requiresVat}
+                        onchange={handleDetailsChange}
+                    ></c-shipping-address-details-form>
+                </div>
+            </section>
+
+            <div lwc:if={showDeactivate} class="danger">
+                <div>
+                    <h3 class="danger__title">Deactivate this address</h3>
+                    <p>If this address is no longer associated with your organization, deactivate it. It will no longer be visible or available for new orders.</p>
+                </div>
+                <lightning-button variant="destructive-text" label="Deactivate address" disabled={isBusy} onclick={handleDeactivate}></lightning-button>
+            </div>
+
+            <div lwc:if={saveError} class="alert alert_error" role="alert">
+                <lightning-icon icon-name="utility:error" size="x-small" alternative-text=""></lightning-icon>
+                <div>{saveError}</div>
+            </div>
+
+            <div class="footer">
+                <lightning-button label="Cancel" disabled={isBusy} onclick={handleCancel}></lightning-button>
+                <lightning-button variant="brand" label={saveLabel} disabled={isBusy} onclick={handleSave}></lightning-button>
+            </div>
+        </template>
+    </div>
+</template>

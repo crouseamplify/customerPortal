@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <isExposed>true</isExposed>
+    <masterLabel>Shipping Addresses</masterLabel>
+    <description>Customer portal Shipping Addresses page: list, add, edit and deactivate the user's shipping addresses. Replaces the CALM Portal View, Add New and Edit Shipping Addresses flows.</description>
+    <targets>
+        <target>lightningCommunity__Page</target>
+        <target>lightningCommunity__Default</target>
+    </targets>
+</LightningComponentBundle>

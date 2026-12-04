@@ -1,0 +1,32 @@
+.hours {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.hours__legend {
+    margin-bottom: 0.35rem;
+    font-size: var(--dxp-s-form-element-label-font-size, 0.8125rem);
+    color: var(--dxp-s-form-element-label-color, inherit);
+}
+
+.hours__row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.hours__field {
+    flex: 1;
+    min-width: 8rem;
+}
+
+.hours__dash {
+    padding-top: 1.75rem;
+}
+
+.hours__current {
+    margin-top: 0.35rem;
+    font-size: 0.75rem;
+    color: var(--dxp-g-neutral-3, #76716b);
+}

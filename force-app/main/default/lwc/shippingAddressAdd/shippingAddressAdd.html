@@ -1,0 +1,58 @@
+<template>
+    <div class="busy">
+        <lightning-spinner lwc:if={isSaving} alternative-text="Saving" size="medium"></lightning-spinner>
+
+        <div lwc:if={showBreadcrumb} class="crumbs">
+            <button class="link-button" onclick={handleCancel}>Shipping addresses</button> / New address
+        </div>
+        <h1 class="page-title">Add a shipping address</h1>
+
+        <section class="section">
+            <div class="section__head">
+                <h2 class="section-title">1 · Address</h2>
+                <p>Start typing and pick your address from the suggestions to verify it.</p>
+            </div>
+            <div class="section__body">
+                <div class="address-columns">
+                    <c-generic-addrexx lwc:ref="address" label="" page-name="ShippingAddressValidation"></c-generic-addrexx>
+                    <div class="address-aside">
+                        <div class={statusClass} aria-live="polite">
+                            <div class="status__label">Verification</div>
+                            <div class="status__state"><span class="status__dot"></span>{statusText}</div>
+                            <p class="status__detail">{statusDetail}</p>
+                        </div>
+                        <div class="alert alert_info">
+                            <lightning-icon icon-name="utility:info" size="x-small" alternative-text=""></lightning-icon>
+                            <div>We can't ship to P.O. boxes. Someone will need to sign for and accept the delivery.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="section">
+            <div class="section__head">
+                <h2 class="section-title">2 · Site details</h2>
+                <p>Provide shipping details to coordinate delivery.</p>
+            </div>
+            <div class="section__body">
+                <c-shipping-address-details-form
+                    lwc:ref="form"
+                    value={details}
+                    show-vat={showVat}
+                    onchange={handleDetailsChange}
+                ></c-shipping-address-details-form>
+            </div>
+        </section>
+
+        <div lwc:if={saveError} class="alert alert_error" role="alert">
+            <lightning-icon icon-name="utility:error" size="x-small" alternative-text=""></lightning-icon>
+            <div>{saveError}</div>
+        </div>
+
+        <div class="footer">
+            <lightning-button label="Cancel" disabled={isSaving} onclick={handleCancel}></lightning-button>
+            <lightning-button variant="brand" label="Save address" disabled={isSaving} onclick={handleSave}></lightning-button>
+        </div>
+    </div>
+</template>

@@ -1,0 +1,31 @@
+<template>
+    <fieldset class="hours">
+        <legend class="hours__legend">
+            <abbr lwc:if={required} class="slds-required" title="required">*</abbr>{label}
+        </legend>
+        <div class="hours__row">
+            <lightning-combobox
+                class="hours__field"
+                label="From"
+                placeholder="Select"
+                options={fromOptions}
+                value={fromValue}
+                required={required}
+                onchange={handleFromChange}
+            ></lightning-combobox>
+            <span class="hours__dash" aria-hidden="true">–</span>
+            <lightning-combobox
+                class="hours__field"
+                label="To"
+                placeholder="Select"
+                options={toOptions}
+                value={toValue}
+                required={required}
+                onchange={handleToChange}
+            ></lightning-combobox>
+        </div>
+        <p lwc:if={hasUnreadableValue} class="hours__current">
+            Current entry: “{unreadableValue}”. Choose the times that match it.
+        </p>
+    </fieldset>
+</template>

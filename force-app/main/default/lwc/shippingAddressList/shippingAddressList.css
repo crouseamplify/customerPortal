@@ -1,0 +1,351 @@
+/* Colors come from the site's --dxp theme hooks. Status colors that have no Theme panel
+   property are defined once here. Layout responds to the component's width (container
+   queries), not the viewport, because the site column may be narrower than the window. */
+:host {
+    --sa-brand: var(--dxp-g-brand, #0169e4);
+    --sa-brand-tint: color-mix(in srgb, var(--sa-brand) 12%, var(--dxp-g-root, #fff));
+    --sa-text: var(--dxp-g-root-contrast, #20242f);
+    --sa-muted: var(--dxp-g-neutral-3, #76716b);
+    --sa-border: var(--dxp-g-neutral-1, #d9d7d5);
+    --sa-surface-alt: var(--dxp-g-neutral, #ecebea);
+    --sa-success: var(--dxp-g-success-2, #237747);
+    --sa-warn: #a14900;
+    --sa-highlight: color-mix(in srgb, var(--dxp-g-success, #4bca81) 14%, var(--dxp-g-root, #fff));
+    --sa-radius: 6px;
+
+    display: block;
+    container-type: inline-size;
+    color: var(--sa-text);
+}
+
+/* Toolbar */
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.toolbar__search {
+    width: 16rem;
+}
+
+.toolbar__filter {
+    width: 14rem;
+}
+
+.toolbar__count {
+    font-size: 0.75rem;
+    color: var(--sa-muted);
+}
+
+.toolbar__spacer {
+    flex: 1;
+}
+
+/* Table */
+.table-wrap {
+    border: 1px solid var(--sa-border);
+    border-radius: var(--sa-radius);
+    overflow: hidden;
+}
+
+.addresses {
+    width: 100%;
+    border-collapse: collapse;
+    /* Fixed layout so column widths don't change from page to page with the rows shown. */
+    table-layout: fixed;
+    overflow-wrap: anywhere;
+    font-size: 0.8125rem;
+}
+
+.col-building { width: 22%; }
+.col-address { width: 23%; }
+.col-receiving { width: 15%; }
+.col-days { width: 17%; }
+.col-orders { width: 8%; }
+.col-action-head { width: 15%; }
+
+.addresses th {
+    text-align: left;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    background: var(--sa-surface-alt);
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--sa-border);
+    white-space: nowrap;
+}
+
+.addresses td {
+    padding: 0.7rem 0.75rem;
+    border-bottom: 1px solid var(--sa-border);
+    vertical-align: top;
+    line-height: 1.45;
+}
+
+.addresses tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.row_highlight td {
+    background: var(--sa-highlight);
+}
+
+.sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border: 0;
+    padding: 0;
+    background: none;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+.sort lightning-icon {
+    --slds-c-icon-color-foreground-default: currentColor;
+}
+
+.name {
+    display: block;
+    margin-bottom: 2px;
+    font-weight: 700;
+    color: var(--sa-brand);
+}
+
+.type {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--sa-muted);
+}
+
+.type lightning-icon {
+    --slds-c-icon-color-foreground-default: var(--sa-muted);
+}
+
+.verify {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-top: 2px;
+    font-size: 0.75rem;
+    color: var(--sa-success);
+}
+
+.verify lightning-icon {
+    --slds-c-icon-color-foreground-default: var(--sa-success);
+}
+
+.verify_no,
+.flag {
+    color: var(--sa-warn);
+}
+
+.verify_no lightning-icon {
+    --slds-c-icon-color-foreground-default: var(--sa-warn);
+}
+
+.flag {
+    font-size: 0.75rem;
+}
+
+.receiving {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0 0.6rem;
+    margin: 0;
+    font-size: 0.75rem;
+}
+
+.receiving dt {
+    color: var(--sa-muted);
+}
+
+.receiving dd {
+    margin: 0;
+}
+
+.muted {
+    color: var(--sa-muted);
+    font-size: 0.75rem;
+}
+
+.hours {
+    display: block;
+    margin-top: 3px;
+}
+
+.days {
+    display: flex;
+    gap: 3px;
+}
+
+.day {
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.35rem;
+    border-radius: 3px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    background: var(--sa-surface-alt);
+    color: var(--sa-muted);
+}
+
+.day_on {
+    background: var(--sa-brand-tint);
+    color: var(--sa-brand);
+}
+
+.col-action {
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* "Edit" and "Finish details" share one width so the column lines up. */
+.row-action {
+    min-width: 9.5rem;
+    justify-content: center;
+}
+
+/* Pager */
+.pager {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.6rem 0.75rem;
+    border-top: 1px solid var(--sa-border);
+    font-size: 0.75rem;
+    color: var(--sa-muted);
+    background: var(--sa-surface-alt);
+}
+
+.pager__pages {
+    display: flex;
+    gap: 4px;
+}
+
+.pager__page {
+    min-width: 1.8rem;
+    height: 1.6rem;
+    border: 1px solid var(--sa-border);
+    border-radius: 4px;
+    background: var(--dxp-g-root, #fff);
+    font: inherit;
+    color: var(--sa-text);
+    cursor: pointer;
+}
+
+.pager__page:disabled {
+    color: var(--sa-muted);
+    cursor: default;
+}
+
+.pager__page_current {
+    background: var(--sa-brand);
+    border-color: var(--sa-brand);
+    color: var(--dxp-g-brand-contrast, #fff);
+}
+
+/* Empty and no-match states */
+.empty,
+.no-match {
+    text-align: center;
+    border: 1px dashed var(--sa-border);
+    border-radius: var(--sa-radius);
+}
+
+.empty {
+    padding: 3rem 1rem;
+}
+
+.no-match {
+    padding: 2rem 1rem;
+    color: var(--sa-muted);
+}
+
+.empty__title {
+    margin: 0.5rem 0 0.25rem;
+    font-family: var(--dxp-s-text-heading-medium-font-family, inherit);
+    font-size: var(--dxp-s-text-heading-medium-font-size, 1.125rem);
+    font-weight: var(--dxp-s-text-heading-medium-font-weight, 700);
+    color: var(--dxp-s-text-heading-medium-color, var(--sa-text));
+}
+
+.empty__text {
+    max-width: 40ch;
+    margin: 0 auto 1rem;
+    font-size: 0.875rem;
+}
+
+/* Tablet: drop the Receiving and Orders columns. */
+@container (max-width: 900px) {
+    .col-receiving,
+    .col-orders {
+        display: none;
+    }
+}
+
+/* Phone: each row becomes a stacked block. */
+@container (max-width: 560px) {
+    .toolbar__search,
+    .toolbar__filter,
+    .toolbar__add {
+        width: 100%;
+    }
+
+    .toolbar__spacer {
+        display: none;
+    }
+
+    .addresses thead {
+        display: none;
+    }
+
+    .addresses,
+    .addresses tbody,
+    .addresses tr,
+    .addresses td {
+        display: block;
+        width: 100%;
+    }
+
+    .addresses tr {
+        padding: 0.75rem;
+        border-bottom: 1px solid var(--sa-border);
+    }
+
+    .addresses td {
+        border: 0;
+        padding: 0.15rem 0;
+    }
+
+    .col-action {
+        text-align: left;
+        padding-top: 0.5rem;
+    }
+}
+
+/* Plain SLDS brand button (not lightning-button) so the "+" stays white on hover;
+   the site's hover style otherwise recolors the icon to the button background. */
+.toolbar__add {
+    gap: 0.5rem;
+}
+
+.toolbar__add::before,
+.toolbar__add::after {
+    display: none;
+}
+
+.toolbar__add lightning-icon {
+    --slds-c-icon-color-foreground-default: var(--dxp-g-brand-contrast, #fff);
+}

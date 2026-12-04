@@ -1,0 +1,9 @@
+@import 'c/shippingAddressStyles';
+
+.banner__body {
+    flex: 1;
+}
+
+.busy {
+    min-height: 6rem;
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <isExposed>false</isExposed>
+    <masterLabel>Shipping Address Hours Picker</masterLabel>
+    <description>From/To delivery hours picker (30-minute steps, 6 AM–6 PM). Saves text such as "7:30 AM – 3:00 PM".</description>
+</LightningComponentBundle>

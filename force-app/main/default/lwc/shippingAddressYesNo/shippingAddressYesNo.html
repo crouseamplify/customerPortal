@@ -1,0 +1,24 @@
+<template>
+    <fieldset class="yes-no">
+        <legend class="yes-no__label">
+            <abbr lwc:if={required} class="slds-required" title="required">*</abbr>{label}
+        </legend>
+        <div class={trackClass}>
+            <template for:each={options} for:item="option">
+                <label key={option.value} class="toggle__option">
+                    <input
+                        class="visually-hidden"
+                        type="radio"
+                        name={groupName}
+                        value={option.value}
+                        checked={option.checked}
+                        required={required}
+                        aria-invalid={ariaInvalid}
+                        onchange={handleChange}
+                    />{option.value}
+                </label>
+            </template>
+        </div>
+        <div lwc:if={showError} class="yes-no__error" role="alert">Complete this field.</div>
+    </fieldset>
+</template>

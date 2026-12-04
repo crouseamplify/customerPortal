@@ -1,0 +1,11 @@
+<template>
+    <lightning-modal-header label={heading}></lightning-modal-header>
+    <lightning-modal-body>
+        <p>It will no longer be visible or available for new orders. Orders you've already submitted won't change.</p>
+        <p class="slds-m-top_small">If you need this address again later, add it as a new shipping address.</p>
+    </lightning-modal-body>
+    <lightning-modal-footer>
+        <lightning-button label="Cancel" onclick={handleCancel}></lightning-button>
+        <lightning-button class="slds-m-left_x-small" variant="destructive" label="Deactivate address" onclick={handleConfirm}></lightning-button>
+    </lightning-modal-footer>
+</template>

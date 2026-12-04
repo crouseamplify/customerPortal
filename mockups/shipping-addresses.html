@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · Shipping Addresses (LWC for Lightning Out)</title>
+<style>
+/* ---------- Tokens: same values the Order Management LWCs use ---------- */
+:root {
+  --lo-brand: #0169e4; --lo-brand-dark: #0156bb; --lo-border: #dddbda; --lo-muted: #706e6b;
+  --lo-radius: 6px; --lo-space-s: .75rem; --lo-space-m: 1rem; --lo-space-l: 1.5rem;
+  --lo-note-bg: #eef4ff; --lo-note-border: #c9dcff; --lo-success: #2e7d32; --lo-success-bg: #e8f5e0;
+  --lo-warn: #e65100; --lo-warn-bg: #fff3e0; --lo-destructive: #c23934; --lo-surface-alt: #f3f3f3;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, "Salesforce Sans", "Segoe UI", Helvetica, Arial, sans-serif; color: #181818; background: #6b7280; }
+
+/* ---------- Mockup shell (not part of the design) ---------- */
+.shell { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 8px 16px; background: #1f2433; color: #fff; font-size: 13px; }
+.shell b { font-weight: 600; margin-right: 4px; }
+.shell .grp { display: flex; gap: 4px; align-items: center; }
+.shell button { border: 1px solid #4b5266; background: #2b3245; color: #fff; border-radius: 4px; padding: 4px 9px; font: inherit; cursor: pointer; }
+.shell button.on { background: var(--lo-brand); border-color: var(--lo-brand); }
+.shell label { display: flex; gap: 4px; align-items: center; cursor: pointer; }
+.stage { padding: 20px 0 60px; }
+.frame { margin: 0 auto; background: #fff; border-radius: 4px; box-shadow: 0 6px 24px rgba(0,0,0,.25); transition: width .2s; overflow: hidden; }
+.frame[data-w="desktop"] { width: 1240px; } .frame[data-w="tablet"] { width: 760px; } .frame[data-w="phone"] { width: 375px; }
+.screen { display: none; } .screen.on { display: block; }
+.note { display: none; margin: 10px 0; padding: 8px 10px; border: 1px dashed #d8c27a; border-radius: 6px; background: #fffbea; color: #5c4b00; font-size: 12px; line-height: 1.45; }
+.show-notes .note { display: block; }
+.note b { font-weight: 600; }
+
+/* ---------- Component styles (would live in the LWC) ---------- */
+.page { padding: var(--lo-space-l); }
+.crumbs { font-size: .8125rem; margin-bottom: .25rem; color: var(--lo-muted); }
+.crumbs a { color: var(--lo-brand); text-decoration: none; cursor: pointer; }
+h1 { font-size: 1.75rem; font-weight: 400; margin: 0 0 .25rem; }
+.lede { margin: 0; font-size: .875rem; color: #3e3e3c; max-width: 70ch; }
+.rule { border: 0; border-top: 1px solid var(--lo-border); margin: var(--lo-space-m) 0; }
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 2rem; padding: 0 1rem; border-radius: 4px; border: 1px solid var(--lo-border); background: #fff; color: var(--lo-brand); font-family: inherit; font-size: .8125rem; font-weight: 600; line-height: 1; cursor: pointer; white-space: nowrap; }
+.btn.brand { background: var(--lo-brand); border-color: var(--lo-brand); color: #fff; }
+.btn.brand:disabled { background: #c9c7c5; border-color: #c9c7c5; cursor: not-allowed; }
+.btn.danger { color: var(--lo-destructive); border-color: #e6b7b5; }
+.btn.link { border: 0; padding: 0; height: auto; background: none; }
+.input, select.input { width: 100%; height: 2rem; padding: 0 .75rem; border: 1px solid #c9c9c9; border-radius: 4px; font-family: inherit; font-size: .875rem; background: #fff; }
+.toolbar { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; margin-bottom: var(--lo-space-m); }
+.toolbar .search { position: relative; width: 16rem; }
+.toolbar .search .input { padding-left: 2rem; }
+.toolbar .search::before { content: "⌕"; position: absolute; left: .7rem; top: .35rem; color: var(--lo-muted); }
+.toolbar .filter { width: 13rem; }
+.toolbar .count { font-size: .75rem; color: var(--lo-muted); }
+.toolbar .spacer { flex: 1; }
+.badge { display: inline-block; padding: .15rem .5rem; border-radius: 1rem; font-size: .6875rem; font-weight: 700; letter-spacing: .02em; background: var(--lo-surface-alt); color: #444; white-space: nowrap; }
+.badge.type { background: #e3f0ff; color: var(--lo-brand-dark); }
+.alert { display: flex; gap: .6rem; align-items: flex-start; padding: .75rem 1rem; border-radius: var(--lo-radius); font-size: .8125rem; line-height: 1.45; margin-bottom: var(--lo-space-m); }
+.alert.info { background: var(--lo-note-bg); border: 1px solid var(--lo-note-border); }
+.alert.warn { background: var(--lo-warn-bg); border: 1px solid #ffd8a8; }
+.alert.success { background: var(--lo-success-bg); border: 1px solid #bfe0b3; }
+.alert .ico { font-size: 1rem; line-height: 1.2; }
+.alert strong { display: block; margin-bottom: 2px; }
+
+/* List: address cards */
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.frame[data-w="tablet"] .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.frame[data-w="phone"] .grid { grid-template-columns: 1fr; }
+.card { display: flex; flex-direction: column; border: 1px solid var(--lo-border); border-radius: var(--lo-radius); background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.card.new { border-color: var(--lo-success); box-shadow: 0 0 0 3px #d7eed0; }
+.card__head { display: flex; justify-content: space-between; gap: .5rem; align-items: flex-start; padding: .875rem 1rem .25rem; }
+.card__title { font-weight: 700; font-size: .9375rem; color: var(--lo-brand); }
+.card__addr { padding: 0 1rem; font-size: .8125rem; line-height: 1.45; color: #3e3e3c; }
+.verify { display: inline-flex; align-items: center; gap: 4px; margin: .4rem 1rem 0; font-size: .75rem; color: var(--lo-success); }
+.verify.no { color: var(--lo-warn); }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: .2rem .75rem; margin: .75rem 1rem 0; padding-top: .75rem; border-top: 1px solid #eee; font-size: .75rem; }
+.facts dt { color: var(--lo-muted); font-weight: 600; } .facts dd { margin: 0; }
+.days { display: flex; gap: 3px; }
+.day { width: 1.6rem; height: 1.35rem; display: grid; place-items: center; border-radius: 3px; font-size: .6875rem; font-weight: 700; background: #f0f0f0; color: #a0a0a0; }
+.day.on { background: #e3f0ff; color: var(--lo-brand-dark); }
+.card__foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .875rem 1rem; }
+.inuse { font-size: .75rem; color: var(--lo-warn); }
+.empty { text-align: center; padding: 3rem 1rem; border: 1px dashed var(--lo-border); border-radius: var(--lo-radius); }
+.empty .big { font-size: 2rem; }
+
+
+/* Location type icons (LWC: lightning-icon utility:*) */
+.ltype { display: inline-flex; align-items: center; gap: 5px; font-size: .75rem; font-weight: 600; color: var(--lo-brand-dark); }
+.ltype svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tile .ltype { color: inherit; font-weight: 400; font-size: .8125rem; }
+.tile .ltype svg { width: 18px; height: 18px; color: var(--lo-brand); }
+/* Address table */
+.tbl-wrap { border: 1px solid var(--lo-border); border-radius: var(--lo-radius); overflow: hidden; }
+table.addr { width: 100%; border-collapse: collapse; font-size: .8125rem; }
+table.addr th { text-align: left; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #3e3e3c; background: #fafaf9; padding: .6rem .75rem; border-bottom: 1px solid var(--lo-border); white-space: nowrap; }
+table.addr th.sort { cursor: pointer; color: var(--lo-brand-dark); }
+table.addr td { padding: .7rem .75rem; border-bottom: 1px solid #eee; vertical-align: top; line-height: 1.45; }
+table.addr tr:last-child td { border-bottom: 0; }
+table.addr tr:hover td { background: #fafcff; }
+table.addr tr.new td { background: #f1f9ee; }
+table.addr .name { font-weight: 700; color: var(--lo-brand); display: block; margin-bottom: 2px; }
+table.addr .muted { color: var(--lo-muted); font-size: .75rem; }
+table.addr .verify { display: flex; margin: 2px 0 0; }
+.recv { display: grid; grid-template-columns: auto 1fr; gap: 0 .6rem; font-size: .75rem; }
+.recv span:nth-child(odd) { color: var(--lo-muted); }
+.pager { display: flex; justify-content: space-between; align-items: center; padding: .6rem .75rem; border-top: 1px solid var(--lo-border); font-size: .75rem; color: var(--lo-muted); background: #fafaf9; }
+.pager .pg { display: flex; gap: 4px; } .pager .pg button { min-width: 1.8rem; height: 1.6rem; border: 1px solid var(--lo-border); background: #fff; border-radius: 4px; font-size: .75rem; cursor: pointer; }
+.pager .pg button.on { background: var(--lo-brand); color: #fff; border-color: var(--lo-brand); }
+.frame[data-w="tablet"] table.addr .col-recv, .frame[data-w="tablet"] table.addr .col-orders { display: none; }
+/* Phone: rows become stacked blocks */
+.frame[data-w="phone"] table.addr thead { display: none; }
+.frame[data-w="phone"] table.addr, .frame[data-w="phone"] table.addr tbody, .frame[data-w="phone"] table.addr tr, .frame[data-w="phone"] table.addr td { display: block; width: 100%; }
+.frame[data-w="phone"] table.addr tr { padding: .75rem; border-bottom: 1px solid #eee; }
+.frame[data-w="phone"] table.addr td { border: 0; padding: .15rem 0; }
+.frame[data-w="phone"] table.addr .col-recv { display: none; }
+.frame[data-w="phone"] table.addr .col-act { padding-top: .5rem; }
+.frame[data-w="phone"] table.addr td.blank { display: none; }
+.frame[data-w="phone"] .toolbar .search, .frame[data-w="phone"] .toolbar .filter, .frame[data-w="phone"] .toolbar .btn { width: 100%; justify-content: center; }
+.frame[data-w="phone"] .toolbar .spacer { display: none; }
+
+/* Form sections */
+.section { border: 1px solid var(--lo-border); border-radius: var(--lo-radius); margin-bottom: var(--lo-space-m); }
+.section__head { padding: .875rem 1rem; border-bottom: 1px solid #eee; background: #fafaf9; border-radius: var(--lo-radius) var(--lo-radius) 0 0; }
+.section__head h2 { font-size: 1rem; margin: 0; font-weight: 700; }
+.section__head p { margin: .2rem 0 0; font-size: .8125rem; color: var(--lo-muted); }
+.section__body { padding: 1rem; }
+.cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.25rem; }
+.frame:not([data-w="desktop"]) .cols { grid-template-columns: 1fr; }
+.q { margin-bottom: 1.1rem; }
+.q > label, .q > .lbl { display: block; font-size: .8125rem; font-weight: 600; margin-bottom: .35rem; }
+.q .req { color: var(--lo-destructive); margin-right: 2px; }
+.q .help { font-size: .75rem; color: var(--lo-muted); margin-top: .25rem; }
+.q .counter { float: right; font-weight: 400; color: var(--lo-muted); font-size: .75rem; }
+.seg { display: inline-flex; border: 1px solid #c9c9c9; border-radius: 4px; overflow: hidden; }
+.seg button { border: 0; border-right: 1px solid #c9c9c9; background: #fff; padding: .4rem 1.1rem; font-family: inherit; font-size: .8125rem; cursor: pointer; }
+.seg button:last-child { border-right: 0; }
+.seg button.on { background: var(--lo-brand); color: #fff; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.frame[data-w="phone"] .tiles { grid-template-columns: 1fr 1fr; }
+.tile { font-family: inherit; border: 1px solid #c9c9c9; border-radius: 4px; padding: .55rem .6rem; font-size: .8125rem; cursor: pointer; background: #fff; text-align: left; }
+.tile.on { border-color: var(--lo-brand); box-shadow: inset 0 0 0 1px var(--lo-brand); background: #f3f8ff; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip { font-family: inherit; border: 1px solid #c9c9c9; border-radius: 1rem; padding: .3rem .8rem; font-size: .8125rem; background: #fff; cursor: pointer; }
+.chip.on { background: var(--lo-brand); border-color: var(--lo-brand); color: #fff; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.frame[data-w="phone"] .two { grid-template-columns: 1fr; }
+.footer { position: sticky; bottom: 0; display: flex; justify-content: flex-end; align-items: center; gap: .75rem; padding: .75rem var(--lo-space-l); border-top: 1px solid var(--lo-border); background: #fff; }
+.footer .hint { margin-right: auto; font-size: .75rem; color: var(--lo-muted); }
+.frame[data-w="phone"] .footer { flex-wrap: wrap; } .frame[data-w="phone"] .footer .hint { width: 100%; }
+.summary { border: 1px solid var(--lo-border); border-radius: var(--lo-radius); padding: .875rem 1rem; display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; margin-bottom: var(--lo-space-m); }
+.danger { border: 1px solid #f0c9c7; border-radius: var(--lo-radius); padding: 1rem; display: flex; gap: 1rem; justify-content: space-between; align-items: center; }
+.frame[data-w="phone"] .danger { flex-direction: column; align-items: flex-start; }
+.danger h3 { margin: 0 0 .2rem; font-size: .9375rem; color: var(--lo-destructive); }
+.danger p { margin: 0; font-size: .8125rem; color: #3e3e3c; }
+.missing .input, .missing .seg, .missing .chips { outline: 2px solid #f5b1ad; outline-offset: 2px; border-radius: 4px; }
+.missing > label::after, .missing > .lbl::after { content: " · required"; color: var(--lo-destructive); font-weight: 400; }
+
+/* Status panel driven by postMessage from the VF page (rendered by the LWC, so fully styleable) */
+.status { border: 1px solid var(--lo-border); border-radius: var(--lo-radius); padding: 1rem; background: #fafaf9; }
+.status__label { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #3e3e3c; }
+.status__state { display: flex; gap: .5rem; align-items: center; margin: .4rem 0 .6rem; font-weight: 600; }
+.dot { width: .65rem; height: .65rem; border-radius: 50%; background: #c9c7c5; }
+.status.ok .dot { background: var(--lo-success); } .status.ok .status__state { color: var(--lo-success); }
+.status pre { margin: 0; font-family: inherit; font-size: .8125rem; line-height: 1.45; white-space: pre-wrap; color: #3e3e3c; }
+
+/* ---------- The Visualforce iframe (only the VF page's own CSS applies in here) ---------- */
+.vfwrap { position: relative; padding-top: .55rem; }
+.vf { position: relative; border: 2px dashed #b9a24b; border-radius: 4px; height: 450px; overflow: auto; background: #fff; font-family: "Salesforce Sans", Arial, sans-serif; }
+.vf__tag { position: absolute; top: 0; left: .6rem; padding: 0 .35rem; background: #fffbea; color: #7a6510; font-size: 11px; font-weight: 700; z-index: 2; }
+.vf__body { padding: 10px 6px; }
+.vf .f { margin-bottom: 9px; } .vf .f label { display: block; font-size: 12px; color: #3e3e3c; margin-bottom: 2px; }
+.vf .f input { width: 100%; height: 32px; border: 1px solid #c9c9c9; border-radius: 4px; padding: 0 8px; font-size: 13px; }
+.vf .f input.ro { background: #f3f3f3; color: #706e6b; }
+.vf .menu { position: absolute; left: 6px; right: 6px; top: 285px; border: 1px solid #aaa; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.2); font: 12px Verdana, Arial, sans-serif; z-index: 3; }
+.vf .menu div { padding: 4px 8px; } .vf .menu div:first-child { background: #3875d7; color: #fff; }
+.vf .sim { margin: 4px 0 0; font-size: 11px; color: #7a6510; }
+</style>
+</head>
+<body class="show-notes">
+
+<div class="shell">
+  <div class="grp"><b>Screen</b>
+    <button data-screen="list" class="on">Address list</button>
+    <button data-screen="empty">No addresses</button>
+    <button data-screen="add">Add address</button>
+    <button data-screen="edit">Edit details</button>
+    <button data-screen="edit-missing">Edit · missing fields</button>
+    <button data-screen="saved">After save</button>
+  </div>
+  <div class="grp"><b>Width</b>
+    <button data-w="desktop" class="on">Desktop</button><button data-w="tablet">Tablet</button><button data-w="phone">Phone</button>
+  </div>
+  <label><input type="checkbox" id="notes" checked> Design notes</label>
+</div>
+
+<div class="stage"><div class="frame" id="frame" data-w="desktop">
+
+<!-- ============================ LIST ============================ -->
+<section class="screen on" data-screen="list">
+ <div class="page">
+  <h1>Shipping addresses</h1>
+  <p class="lede">Add a new shipping address or edit delivery details for an existing one. Changes to an existing address don't change orders you've already submitted.</p>
+  <hr class="rule">
+  <div class="toolbar">
+   <div class="search"><input class="input" placeholder="Search building, street, or city"></div>
+   <select class="input filter"><option>All location types</option><option>School</option><option>School District</option><option>Warehouse</option><option>Storage Unit</option><option>Residential Address</option><option>Foreign Freight Forwarder Location</option></select>
+   <span class="count">42 addresses</span>
+   <span class="spacer"></span>
+   <button class="btn brand" data-go="add">＋ Add shipping address</button>
+  </div>
+  <div class="note"><b>Replaces the 16-column datatable + "select a row, then Edit" pattern.</b> Still a table, so large districts can scan, sort, and page through many addresses, but each row groups related details (address + verification, receiving, schedule) instead of one field per column, and has its own Edit button. Tablet hides the Receiving and Orders columns; phone stacks each row. Visibility matches the View flow exactly: (on the Contact's account <i>or</i> owned by the running user) and not superseded (<code>Updated_Shipping_Address__c</code> blank) and active. In Lightning Out the customer is still the running user, so the owner condition still applies.</div>
+  <div class="tbl-wrap" id="cards"></div>
+ </div>
+</section>
+
+<!-- ============================ EMPTY ============================ -->
+<section class="screen" data-screen="empty">
+ <div class="page">
+  <h1>Shipping addresses</h1>
+  <p class="lede">Add a new shipping address or edit delivery details for an existing one.</p>
+  <hr class="rule">
+  <div class="empty">
+   <div class="big">📦</div>
+   <h2 style="font-size:1.125rem;margin:.5rem 0 .25rem">No shipping addresses yet</h2>
+   <p class="lede" style="margin:0 auto 1rem">Add the first place we should deliver your materials. We can't ship to P.O. boxes.</p>
+   <button class="btn brand" data-go="add">＋ Add shipping address</button>
+  </div>
+  <div class="note">Today the View flow skips straight to the Add flow when there are no addresses. An empty state keeps people oriented and avoids a surprise jump into a form.</div>
+ </div>
+</section>
+
+<!-- ============================ ADD ============================ -->
+<section class="screen" data-screen="add">
+ <div class="page">
+  <div class="crumbs"><a data-go="list">Shipping addresses</a> / New address</div>
+  <h1>Add a shipping address</h1>
+  <div class="alert info" style="margin-top:.75rem"><span class="ico">ℹ️</span><div>We can't ship to P.O. boxes. Someone will need to sign for and accept the delivery.</div></div>
+
+  <div class="section">
+   <div class="section__head"><h2>1 · Address</h2><p>Start typing and pick your address from the suggestions to verify it.</p></div>
+   <div class="section__body">
+    <div class="cols">
+     <div>
+      <div class="vfwrap"><span class="vf__tag">VISUALFORCE IFRAME · GenericAddressValidation.page</span>
+      <div class="vf" id="vf">
+       <div class="vf__body">
+        <div class="f"><label>Country</label><input value="United States"></div>
+        <div class="f"><label>Zip/Postal Code</label><input id="vf-zip" placeholder=""></div>
+        <div class="f"><label>City</label><input id="vf-city"></div>
+        <div class="f"><label>State/Province</label><input id="vf-state"></div>
+        <div class="f"><label>Street Line 1</label><input id="vf-street" placeholder="" value="1200 Ma"></div>
+        <div class="menu" id="vf-menu"><div>1200 Market St, Oakland, CA 94612</div><div>1200 Madison St, Oakland, CA 94612</div><div>1200 Mandela Pkwy, Oakland, CA 94607</div></div>
+        <div class="f"><label>Street Line 2</label><input></div>
+        <div class="f"><label>Last Verified Date</label><input class="ro" id="vf-date" value="Not Verified"></div>
+        <div class="f"><label>Address Status</label><input class="ro" id="vf-status" value="Not Validated"></div>
+        <p class="sim">Mockup: click a suggestion to simulate Addrexx verification.</p>
+       </div>
+      </div></div>
+     </div>
+     <div>
+      <div class="status" id="status">
+       <div class="status__label">Verification</div>
+       <div class="status__state"><span class="dot"></span><span id="status-text">Not verified yet</span></div>
+       <pre id="status-addr">Pick an address from the suggestions to verify it.</pre>
+      </div>
+      <div class="note"><b>What we control vs. what Visualforce controls.</b><br>
+       • <b>Dashed frame:</b> the VF page in an iframe. Only <code>GenericAddressValidation.page</code>'s own CSS applies: field order, labels, fonts, and the jQuery UI suggestion menu. Our LWC CSS and the host's styling hooks don't cross into it.<br>
+       • The iframe is a fixed <b>450px</b> today. The suggestion menu can't extend past the iframe edge, so the frame needs room below Street Line 1. Better: have the VF page post its height (as our LWCs do) so the frame fits.<br>
+       • Last Verified Date and Address Status are VF fields. Since the LWC now shows verification in its own panel, those two could be hidden with VF CSS.<br>
+       • <b>Verification panel:</b> rendered by the LWC from the VF page's <code>postMessage</code>, so it matches the portal styling. This is where "Verified" plus the formatted address appear.</div>
+     </div>
+    </div>
+   </div>
+  </div>
+
+  <div class="section">
+   <div class="section__head"><h2>2 · Site details</h2><p>Provide shipping details to coordinate delivery.</p></div>
+   <div class="section__body" id="details-add"></div>
+  </div>
+ </div>
+ <div class="footer">
+  <span class="hint" id="add-hint">Verify the address and answer the required questions to save.</span>
+  <button class="btn" data-go="list">Cancel</button>
+  <button class="btn brand" id="add-save" disabled data-go="saved">Save address</button>
+ </div>
+</section>
+
+<!-- ============================ EDIT ============================ -->
+<section class="screen" data-screen="edit">
+ <div class="page">
+  <div class="crumbs"><a data-go="list">Shipping addresses</a> / Edit details</div>
+  <h1>Edit delivery details</h1>
+  <div class="summary" style="margin-top:.75rem">
+   <div>
+    <div class="card__title" style="margin-bottom:.25rem">Main Office Receiving</div>
+    <div style="font-size:.8125rem;line-height:1.45;color:#3e3e3c">1000 Broadway, Suite 680<br>Oakland, CA 94607<br>United States</div>
+    <div class="verify" style="margin:.4rem 0 0">✔ Verified 10/14/2026</div>
+   </div>
+   <div style="text-align:right;font-size:.8125rem;max-width:16rem;color:#3e3e3c">Need to change the street address? <a class="btn link" data-go="add">Add a new shipping address</a> instead.</div>
+  </div>
+  <div class="alert warn"><span class="ico">⚠️</span><div><strong>This address is on 2 open orders</strong>Saving updates those orders to use these details. You'll need to reconfirm the delivery details for those sites before submitting. Orders you've already submitted won't change.</div></div>
+  <div class="note">Today this message appears only <b>after</b> saving. Moving it before Save tells people what will happen to their open orders. The save logic itself stays the same: if the address is on order allocations, create a copy, move those allocations to it, clear their confirmation, and unlock them; otherwise update in place.</div>
+  <div class="section">
+   <div class="section__head"><h2>Site details</h2></div>
+   <div class="section__body" id="details-edit"></div>
+  </div>
+  <div class="danger">
+   <div><h3>Deactivate this address</h3><p>If this address is no longer associated with your organization, deactivate it. It will no longer be visible or available for new orders.</p></div>
+   <button class="btn danger">Deactivate address…</button>
+  </div>
+  <div class="note">Replaces the "Deactivate Shipping Address" checkbox at the bottom of the form with a separate action plus a confirm dialog, so it's not mixed into a normal save.</div>
+ </div>
+ <div class="footer"><button class="btn" data-go="list">Cancel</button><button class="btn brand" data-go="saved">Save changes</button></div>
+</section>
+
+<!-- ======================= EDIT · MISSING FIELDS ======================= -->
+<section class="screen" data-screen="edit-missing">
+ <div class="page">
+  <div class="crumbs"><a data-go="list">Shipping addresses</a> / Edit details</div>
+  <h1>Finish this address</h1>
+  <div class="alert warn" style="margin-top:.75rem"><span class="ico">⚠️</span><div><strong>Some required details are missing</strong>Complete the highlighted questions so we can deliver to this site.</div></div>
+  <div class="note">Matches the Edit flow when it's opened from the Allocation Manager with missing fields (<code>var_Order_Allocation_Modal_Flag</code>). In Lightning Out this would be the same component, opened with a <code>mode="complete"</code> property.</div>
+  <div class="summary"><div><div class="card__title" style="margin-bottom:.25rem">Annex Storage</div><div style="font-size:.8125rem;line-height:1.45;color:#3e3e3c">2111 International Blvd<br>Oakland, CA 94606<br>United States</div><div class="verify no" style="margin:.4rem 0 0">● Not verified</div></div></div>
+  <div class="section"><div class="section__head"><h2>Site details</h2></div><div class="section__body" id="details-missing"></div></div>
+ </div>
+ <div class="footer"><button class="btn" data-go="list">Cancel</button><button class="btn brand" data-go="saved">Save and continue</button></div>
+</section>
+
+<!-- ============================ SAVED ============================ -->
+<section class="screen" data-screen="saved">
+ <div class="page">
+  <h1>Shipping addresses</h1>
+  <p class="lede">Add a new shipping address or edit delivery details for an existing one.</p>
+  <hr class="rule">
+  <div class="alert success"><span class="ico">✅</span><div><strong>Shipping address added</strong>"Lincoln Elementary – Front Office" is ready to use on your orders.</div></div>
+  <div class="note">Replaces the separate "Thank you" summary screen: go back to the list, confirm what happened, and highlight the new row.</div>
+  <div class="tbl-wrap" id="cards-saved"></div>
+ </div>
+</section>
+
+</div></div>
+
+<script>
+const ADDRS = [
+ { name: 'Main Office Receiving', type: 'School District', l1: '1000 Broadway, Suite 680', l2: 'Oakland, CA 94607', country: 'United States', verified: '10/14/2026', dock: 'Yes', pallets: 'Yes', fork: 'Yes', elevator: 'Yes', stairs: '0', days: ['Mon','Tue','Wed','Thu','Fri'], hours: '7:30 AM – 3:30 PM', inUse: 2 },
+ { name: 'Lincoln Elementary – Front Office', type: 'School', l1: '225 11th St', l2: 'Oakland, CA 94607', country: 'United States', verified: '11/18/2026', dock: 'No', pallets: 'No', fork: '—', elevator: 'No', stairs: '1', days: ['Mon','Wed','Fri'], hours: '8:00 AM – 2:00 PM', inUse: 0, isNew: true },
+ { name: 'Westlake Middle', type: 'School', l1: '2629 Harrison St', l2: 'Oakland, CA 94612', country: 'United States', verified: '09/02/2026', dock: 'No', pallets: 'Yes', fork: '—', elevator: 'Yes', stairs: '0', days: ['Tue','Thu'], hours: '9:00 AM – 1:00 PM', inUse: 1 },
+ { name: 'Central Warehouse', type: 'Warehouse', l1: '900 High St', l2: 'Oakland, CA 94601', country: 'United States', verified: '08/21/2026', dock: 'Yes', pallets: 'Yes', fork: 'Yes', elevator: 'No', stairs: '0', days: ['Mon','Tue','Wed','Thu','Fri'], hours: '6:00 AM – 2:30 PM', inUse: 0 },
+ { name: 'Garfield Elementary', type: 'School', l1: '1640 22nd Ave', l2: 'Oakland, CA 94606', country: 'United States', verified: '07/30/2026', dock: 'No', pallets: 'No', fork: '—', elevator: 'No', stairs: '0', days: ['Mon','Tue','Wed','Thu','Fri'], hours: '8:00 AM – 3:00 PM', inUse: 1 },
+ { name: 'Oakland Tech High', type: 'School', l1: '4351 Broadway', l2: 'Oakland, CA 94611', country: 'United States', verified: '10/01/2026', dock: 'Yes', pallets: 'Yes', fork: 'No', elevator: 'Yes', stairs: '2', days: ['Mon','Wed','Thu'], hours: '7:00 AM – 2:00 PM', inUse: 3 },
+ { name: 'Curriculum Office (Home)', type: 'Residential Address', l1: '58 Mountain Blvd', l2: 'Oakland, CA 94611', country: 'United States', verified: '06/12/2026', dock: 'No', pallets: 'No', fork: '—', elevator: 'No', stairs: '1', days: ['Fri'], hours: '10:00 AM – 4:00 PM', inUse: 0 },
+ { name: 'Pacific Freight – Export', type: 'Foreign Freight Forwarder Location', l1: '2200 Maritime St', l2: 'Oakland, CA 94607', country: 'United States', verified: '05/03/2026', dock: 'Yes', pallets: 'Yes', fork: 'Yes', elevator: 'No', stairs: '0', days: ['Mon','Tue','Wed','Thu','Fri'], hours: '6:00 AM – 5:00 PM', inUse: 0 },
+ { name: 'Annex Storage', type: 'Storage Unit', l1: '2111 International Blvd', l2: 'Oakland, CA 94606', country: 'United States', verified: '', dock: '', pallets: '', fork: '', elevator: '', stairs: '', days: [], hours: '', inUse: 0 }
+];
+
+const ICONS = {
+ 'School': '<svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/><path d="M22 9v6"/></svg>',
+ 'School District': '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/></svg>',
+ 'Warehouse': '<svg viewBox="0 0 24 24"><path d="M3 8l9-4 9 4v12H3z"/><path d="M7 20v-7h10v7M7 16h10"/></svg>',
+ 'Storage Unit': '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/></svg>',
+ 'Residential Address': '<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10M10 20v-6h4v6"/></svg>',
+ 'Foreign Freight Forwarder Location': '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>'
+};
+const SHORT = { 'Foreign Freight Forwarder Location': 'Freight Forwarder' };
+const ltype = (t, full) => `<span class="ltype" title="${t}">${ICONS[t] || ''}${full ? t : (SHORT[t] || t)}</span>`;
+const DAYS = ['Mon','Tue','Wed','Thu','Fri'];
+
+function row(a, highlight) {
+  const days = DAYS.map(d => `<span class="day${a.days.includes(d) ? ' on' : ''}">${d.slice(0, 2)}</span>`).join('');
+  const missing = !a.dock;
+  const recv = missing ? '<span class="inuse">Details missing</span>' :
+    `<div class="recv"><span>Dock</span><span>${a.dock}${a.dock === 'Yes' ? ' · forklift ' + a.fork.toLowerCase() : ' · lift gate'}</span><span>Pallets</span><span>${a.pallets} at ground</span><span>Elevator</span><span>${a.elevator} · ${a.stairs} flight${a.stairs === '1' ? '' : 's'}</span></div>`;
+  return `<tr class="${highlight && a.isNew ? 'new' : ''}">
+   <td><span class="name">${a.name}</span>${ltype(a.type)}</td>
+   <td>${a.l1}<br>${a.l2}<div class="verify${a.verified ? '' : ' no'}">${a.verified ? '✔ Verified ' + a.verified : '● Not verified'}</div></td>
+   <td class="col-recv">${recv}</td>
+   <td class="${missing ? 'blank' : ''}">${missing ? '<span class="muted">—</span>' : `<span class="days">${days}</span><div class="muted" style="margin-top:3px">${a.hours}</div>`}</td>
+   <td class="col-orders${a.inUse ? '' : ' blank'}">${a.inUse ? `<span class="inuse">${a.inUse} open</span>` : '<span class="muted">—</span>'}</td>
+   <td class="col-act" style="text-align:right"><button class="btn" data-go="${missing ? 'edit-missing' : 'edit'}">${missing ? 'Finish details' : 'Edit'}</button></td>
+  </tr>`;
+}
+function table(list, highlight) {
+  return `<table class="addr"><thead><tr>
+    <th class="sort">Building ▲</th><th class="sort">Address</th><th class="col-recv">Receiving</th><th>Delivery days &amp; hours</th><th class="col-orders">Orders</th><th></th>
+   </tr></thead><tbody>${list.map(a => row(a, highlight)).join('')}</tbody></table>
+   <div class="pager"><span>1–${list.length} of 42</span><div class="pg"><button class="on">1</button><button>2</button><button>3</button><button>4</button><button>5</button><button>›</button></div></div>`;
+}
+const byName = (x, y) => x.name.localeCompare(y.name);
+document.getElementById('cards').innerHTML = table(ADDRS.filter(a => !a.isNew).sort(byName));
+document.getElementById('cards-saved').innerHTML = table([...ADDRS].sort(byName), true);
+
+function yesNo(name, value) {
+  return `<div class="seg" data-q="${name}">${['Yes','No'].map(v => `<button type="button" class="${v === value ? 'on' : ''}">${v}</button>`).join('')}</div>`;
+}
+
+// Delivery hours: From/To dropdowns. LWC properties: earliestTime (07:00), latestTime (19:00), defaultFrom (08:00), defaultTo (17:00), step 30 min.
+const HOURS_CFG = { earliest: '07:00', latest: '19:00', defaultFrom: '08:00', defaultTo: '17:00', step: 30 };
+const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const toVal = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+const label = v => { const n = toMin(v), h = Math.floor(n / 60), m = n % 60; return `${(h + 11) % 12 + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+const SLOTS = (() => { const out = []; for (let n = toMin(HOURS_CFG.earliest); n <= toMin(HOURS_CFG.latest); n += HOURS_CFG.step) out.push(toVal(n)); return out; })();
+function parseHours(text) {
+  const mm = /^(\d{1,2}):(\d{2})\s*(AM|PM)\s*[–-]\s*(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec((text || '').trim());
+  if (!mm) return null;
+  const v = (h, m, ap) => toVal(((+h % 12) + (ap.toUpperCase() === 'PM' ? 12 : 0)) * 60 + +m);
+  return [v(mm[1], mm[2], mm[3]), v(mm[4], mm[5], mm[6])];
+}
+function hoursPicker(existing) {
+  const [from, to] = parseHours(existing) || [HOURS_CFG.defaultFrom, HOURS_CFG.defaultTo];
+  const opts = (sel, min) => SLOTS.filter(t => min ? toMin(t) > toMin(min) : t !== HOURS_CFG.latest).map(t => `<option value="${t}"${t === sel ? ' selected' : ''}>${label(t)}</option>`).join('');
+  return `<div class="hours" style="display:flex;align-items:flex-end;gap:.5rem;flex-wrap:wrap">
+    <label style="display:flex;flex-direction:column;gap:3px;font-size:.75rem;color:var(--lo-muted)">From<select class="input hrs-from" style="width:8.5rem">${opts(from)}</select></label>
+    <span style="padding-bottom:.45rem;color:var(--lo-muted)">–</span>
+    <label style="display:flex;flex-direction:column;gap:3px;font-size:.75rem;color:var(--lo-muted)">To<select class="input hrs-to" style="width:8.5rem">${opts(to, from)}</select></label>
+   </div>`;
+}
+
+function details(prefill, missingAll) {
+  const p = prefill || {};
+  const m = key => (missingAll && !p[key]) ? ' missing' : '';
+  const types = ['School','School District','Warehouse','Storage Unit','Residential Address','Foreign Freight Forwarder Location'];
+  return `<div class="two">
+   <div>
+    <div class="q"><label><span class="req">*</span>Building name <span class="counter">${(p.name || '').length}/30</span></label><input class="input" maxlength="30" value="${p.name || ''}" placeholder="e.g., Front Office"></div>
+    <div class="q${m('type')}"><span class="lbl"><span class="req">*</span>Delivery location type</span><div class="tiles">${types.map(t => `<button type="button" class="tile${t === p.type ? ' on' : ''}">${ltype(t, true)}</button>`).join('')}</div></div>
+    <div class="q${m('days')}"><span class="lbl"><span class="req">*</span>Delivery days</span><div class="chips">${['Monday','Tuesday','Wednesday','Thursday','Friday'].map(d => `<button type="button" class="chip${(p.days || []).includes(d.slice(0, 3)) ? ' on' : ''}">${d}</button>`).join('')}</div></div>
+    <div class="q${m('hours')}"><span class="lbl"><span class="req">*</span>What hours can you receive deliveries?</span>${hoursPicker(p.hours)}</div>
+   </div>
+   <div>
+    <div class="q${m('pallets')}"><span class="lbl"><span class="req">*</span>Can your delivery location receive pallets at the ground level?</span>${yesNo('pallets', p.pallets)}</div>
+    <div class="q${m('dock')}"><span class="lbl"><span class="req">*</span>Does your delivery location have a loading dock?</span>${yesNo('dock', p.dock)}</div>
+    <div class="q fork" style="${p.dock === 'Yes' ? '' : 'display:none'}"><span class="lbl"><span class="req">*</span>Does your delivery location have a forklift or pallet jack?</span>${yesNo('fork', p.fork)}</div>
+    <div class="q${m('elevator')}"><span class="lbl"><span class="req">*</span>Is there an elevator to move pallets?</span>${yesNo('elevator', p.elevator)}</div>
+    <div class="q"><label>How many flights of stairs?</label><input class="input" style="width:6rem" value="${p.stairs || ''}" inputmode="numeric"></div>
+    <div class="q vat" style="${p.country && p.country !== 'United States' ? '' : 'display:none'}"><label>What is your Value Added Tax (VAT) ID?</label><input class="input"></div>
+   </div>
+  </div>`;
+}
+document.getElementById('details-add').innerHTML = details() + `<div class="note">Same questions and rules as the Add flow, grouped into two columns: what the site is (name, type, days, hours) and how it receives deliveries. Yes/No radio groups become segmented buttons; location type becomes icon tiles (lightning-icon utility:education, hierarchy, package, archive, home, world; confirm names in the SLDS icon library); delivery days become toggle chips. The forklift question shows only when there's a loading dock. Lift gate stays calculated (no dock = lift gate). VAT ID shows only for non-US addresses, driven by the country the VF page reports. <b>Delivery hours</b> are now From/To dropdowns: 30-minute steps from 7:00 AM to 7:00 PM, defaulting to 8:00 AM – 5:00 PM; "To" only lists times after "From". Saved as the same text format (e.g. "8:00 AM – 5:00 PM") in <code>Hours_of_Operation__c</code>, so no field change. In Staging, 99% of entered hours fit 30-minute steps. The range and defaults are component properties.</div>`;
+document.getElementById('details-edit').innerHTML = details(ADDRS[0]);
+document.getElementById('details-missing').innerHTML = details({ name: 'Annex Storage', type: 'Storage Unit' }, true);
+
+// ---- interactions (mockup only) ----
+const frame = document.getElementById('frame');
+function show(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.dataset.screen === name));
+  document.querySelectorAll('.shell [data-screen]').forEach(b => b.classList.toggle('on', b.dataset.screen === name));
+  window.scrollTo(0, 0);
+}
+document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]'); if (go && !go.disabled) { show(go.dataset.go); return; }
+  const sb = e.target.closest('.shell [data-screen]'); if (sb) { show(sb.dataset.screen); return; }
+  const wb = e.target.closest('.shell [data-w]');
+  if (wb) { frame.dataset.w = wb.dataset.w; document.querySelectorAll('.shell [data-w]').forEach(b => b.classList.toggle('on', b === wb)); return; }
+  const seg = e.target.closest('.seg button');
+  if (seg) { seg.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === seg));
+    if (seg.parentElement.dataset.q === 'dock') { const f = seg.closest('.two').querySelector('.fork'); f.style.display = seg.textContent === 'Yes' ? '' : 'none'; } return; }
+  const tile = e.target.closest('.tile'); if (tile) { tile.parentElement.querySelectorAll('.tile').forEach(t => t.classList.toggle('on', t === tile)); return; }
+  const chip = e.target.closest('.chip'); if (chip) { chip.classList.toggle('on'); return; }
+  const opt = e.target.closest('#vf-menu div');
+  if (opt) {
+    const [street, city, rest] = opt.textContent.split(', ');
+    const [state, zip] = rest.split(' ');
+    Object.entries({ 'vf-street': street, 'vf-city': city, 'vf-state': state, 'vf-zip': zip, 'vf-date': '11/18/2026', 'vf-status': 'Verified' }).forEach(([id, v]) => document.getElementById(id).value = v);
+    document.getElementById('vf-menu').style.display = 'none';
+    const st = document.getElementById('status'); st.classList.add('ok');
+    document.getElementById('status-text').textContent = 'Verified';
+    document.getElementById('status-addr').textContent = `${street}\n${city}, ${state} ${zip}\nUnited States`;
+    document.getElementById('add-save').disabled = false;
+    document.getElementById('add-hint').textContent = 'Address verified.';
+  }
+});
+document.addEventListener('change', e => {
+  const q = e.target.closest('.q'); if (!q || !e.target.matches('.hrs-from, .hrs-to')) return;
+  const from = q.querySelector('.hrs-from'), to = q.querySelector('.hrs-to');
+  if (e.target === from) { const keep = toMin(to.value) > toMin(from.value) ? to.value : toVal(Math.min(toMin(from.value) + 60, toMin(HOURS_CFG.latest)));
+    to.innerHTML = SLOTS.filter(t => toMin(t) > toMin(from.value)).map(t => `<option value="${t}"${t === keep ? ' selected' : ''}>${label(t)}</option>`).join(''); }
+});
+document.getElementById('notes').addEventListener('change', e => document.body.classList.toggle('show-notes', e.target.checked));
+</script>
+</body>
+</html>

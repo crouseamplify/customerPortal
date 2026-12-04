@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <isExposed>false</isExposed>
+    <masterLabel>Shipping Address Deactivate Modal</masterLabel>
+    <description>Confirmation dialog for deactivating a shipping address.</description>
+</LightningComponentBundle>

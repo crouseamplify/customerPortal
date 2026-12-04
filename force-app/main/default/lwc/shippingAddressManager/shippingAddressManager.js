@@ -1,0 +1,115 @@
+import { LightningElement } from 'lwc';
+import getAddresses from '@salesforce/apex/ShippingAddressController.getAddresses';
+import { errorMessage } from 'c/shippingAddressUtils';
+
+const VIEW = { LIST: 'list', ADD: 'add', EDIT: 'edit' };
+
+/**
+ * Shipping Addresses page for the customer portal (replaces the CALM Portal View, Add New and
+ * Edit Shipping Addresses flows). Opens on the list, or the empty state when the user has no
+ * addresses; Add and Edit open from the list and return to it with a confirmation.
+ */
+export default class ShippingAddressManager extends LightningElement {
+    view = VIEW.LIST;
+    addresses = [];
+    isLoading = true;
+    loadError;
+    editId;
+    editMode;
+    highlightId;
+    banner;
+
+    connectedCallback() {
+        this.loadAddresses();
+    }
+
+    get isList() {
+        return this.view === VIEW.LIST;
+    }
+
+    get isAdd() {
+        return this.view === VIEW.ADD;
+    }
+
+    get isEdit() {
+        return this.view === VIEW.EDIT;
+    }
+
+    get showList() {
+        return !this.isLoading && !this.loadError;
+    }
+
+    get hasOpenOrderNote() {
+        return Boolean(this.banner?.note);
+    }
+
+    async loadAddresses() {
+        this.isLoading = true;
+        this.loadError = undefined;
+        try {
+            this.addresses = await getAddresses();
+        } catch (error) {
+            this.loadError = errorMessage(error);
+        } finally {
+            this.isLoading = false;
+        }
+    }
+
+    handleAdd() {
+        this.banner = undefined;
+        this.view = VIEW.ADD;
+        this.scrollToTop();
+    }
+
+    handleEdit(event) {
+        this.banner = undefined;
+        this.editId = event.detail.addressId;
+        this.editMode = event.detail.mode;
+        this.view = VIEW.EDIT;
+        this.scrollToTop();
+    }
+
+    handleCancel() {
+        this.showListView();
+    }
+
+    handleSaved(event) {
+        const { addressId, buildingName, action, wasCopied, allocationsMoved } = event.detail;
+        const added = action === 'added';
+        this.banner = {
+            title: added ? 'Shipping address added' : 'Delivery details saved',
+            text: added ? `"${buildingName}" is ready to use on your orders.` : `"${buildingName}" has been updated.`,
+            note: wasCopied && allocationsMoved > 0
+                ? `${allocationsMoved} open ${allocationsMoved === 1 ? 'order now uses' : 'orders now use'} these details. Reconfirm the delivery details for those sites before submitting.`
+                : undefined
+        };
+        this.highlightId = addressId;
+        this.showListView();
+    }
+
+    handleDeactivated(event) {
+        this.banner = {
+            title: 'Shipping address deactivated',
+            text: `"${event.detail.buildingName}" is no longer available for new orders.`
+        };
+        this.highlightId = undefined;
+        this.showListView();
+    }
+
+    handleDismissBanner() {
+        this.banner = undefined;
+        this.highlightId = undefined;
+    }
+
+    showListView() {
+        this.view = VIEW.LIST;
+        this.editId = undefined;
+        this.editMode = undefined;
+        this.loadAddresses();
+        this.scrollToTop();
+    }
+
+    scrollToTop() {
+        this.template.host.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    }
+}

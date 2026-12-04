@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <isExposed>false</isExposed>
+    <masterLabel>Shipping Address Details Form</masterLabel>
+    <description>Site-detail questions for a shipping address (location type, receiving, delivery days and hours, VAT ID).</description>
+</LightningComponentBundle>
