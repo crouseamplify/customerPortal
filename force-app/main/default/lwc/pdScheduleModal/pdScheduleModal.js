@@ -4,10 +4,17 @@ import {
     ATTENDEE_TYPES,
     CONTACT_ROLES,
     GRADES,
+    PHONE_PATTERN,
+    PHONE_PATTERN_MESSAGE,
     SCHEDULING_STEPS,
     SESSION_CATEGORY,
     SESSION_TIME_BOUNDS,
-    TRAINING_LOCATIONS
+    TRAINING_LOCATIONS,
+    buildDateFields,
+    cleanPhoneInput,
+    markDuplicateDates,
+    reportFieldsValidity,
+    todayIsoDate
 } from 'c/pdSchedulingUtils';
 
 const STEPS = [
@@ -39,8 +46,6 @@ const ADD_SCREENS = {
         notice: 'We can’t ship to P.O. boxes. Someone will need to sign for and accept the delivery.'
     }
 };
-const DATE_LABELS = ['First choice', 'Second choice', 'Third choice (optional)'];
-const REQUIRED_DATES = 2;
 
 /**
  * Schedule session popup: three steps (dates and time, session details, contact and materials).
@@ -54,10 +59,13 @@ const REQUIRED_DATES = 2;
  * @fires addressadd - a new address was added on the new-address screen. detail: { address }
  */
 export default class PdScheduleModal extends LightningModal {
-    /** Session being scheduled (see c/pdSchedulingMockData). */
+    /** Session being scheduled (PdSchedulingController.SessionRow). */
     @api session;
     /** The account's addresses. */
     @api addresses = [];
+
+    phonePattern = PHONE_PATTERN;
+    phonePatternMessage = PHONE_PATTERN_MESSAGE;
     /** Signed-in user, to prefill the training contact. */
     @api contact = {};
     /** Topic catalog for this session's product: program → grade band → topics. */
@@ -181,18 +189,11 @@ export default class PdScheduleModal extends LightningModal {
     // ---------- Step 1 ----------
 
     get minDate() {
-        const today = new Date();
-        const pad = (value) => String(value).padStart(2, '0');
-        return `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+        return todayIsoDate();
     }
 
     get dateFields() {
-        return DATE_LABELS.map((label, index) => ({
-            index,
-            label,
-            value: this.answers.dates[index],
-            required: index < REQUIRED_DATES
-        }));
+        return buildDateFields(this.answers.dates);
     }
 
     // ---------- Step 2 ----------
@@ -259,7 +260,7 @@ export default class PdScheduleModal extends LightningModal {
         const dates = [...this.answers.dates];
         dates[Number(event.target.dataset.index)] = event.detail.value || '';
         this.setAnswer('dates', dates);
-        this.markDuplicateDates();
+        markDuplicateDates(this.template.querySelectorAll('.date-input'));
         // Show the duplicate message (or clear it) right away on the changed and every filled-in date.
         this.template.querySelectorAll('.date-input').forEach((field) => {
             if (field.value || field === event.target) {
@@ -281,7 +282,9 @@ export default class PdScheduleModal extends LightningModal {
     }
 
     handleContactChange(event) {
-        this.setAnswer('contact', { ...this.answers.contact, [event.target.dataset.contact]: event.detail.value });
+        const key = event.target.dataset.contact;
+        const value = key === 'phone' ? cleanPhoneInput(event.target) : event.detail.value;
+        this.setAnswer('contact', { ...this.answers.contact, [key]: value });
     }
 
     handleAddRequest(event) {
@@ -347,26 +350,9 @@ export default class PdScheduleModal extends LightningModal {
      */
     validateStep() {
         if (this.isStep1) {
-            this.markDuplicateDates();
+            markDuplicateDates(this.template.querySelectorAll('.date-input'));
         }
-        const baseFields = [...this.template.querySelectorAll('lightning-input, lightning-combobox, lightning-textarea')];
-        const customFields = [...this.template.querySelectorAll('.validate')];
-        const results = [
-            ...baseFields.map((field) => field.reportValidity()),
-            ...customFields.map((field) => (field.reportValidity ? field.reportValidity() : field.validate()))
-        ];
-        return results.every(Boolean);
-    }
-
-    markDuplicateDates() {
-        const seen = new Set();
-        this.template.querySelectorAll('.date-input').forEach((field) => {
-            const value = field.value;
-            field.setCustomValidity(value && seen.has(value) ? 'You already chose this date. Pick a different one.' : '');
-            if (value) {
-                seen.add(value);
-            }
-        });
+        return reportFieldsValidity(this.template);
     }
 
     /** Drops answers to questions that no longer apply (e.g. a training site after switching to Remote). */

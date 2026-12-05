@@ -8,6 +8,7 @@ export const SESSION_STATUS = Object.freeze({
     INCOMPLETE: 'incomplete',
     REQUEST_SUBMITTED: 'requestSubmitted',
     SCHEDULED: 'scheduled',
+    CHANGE_REQUESTED: 'changeRequested',
     COMPLETED: 'completed'
 });
 
@@ -28,7 +29,7 @@ export const SCHEDULING_STEPS = 3;
 export const SESSION_TABS = Object.freeze([
     { value: 'all', label: 'All', statuses: Object.values(SESSION_STATUS) },
     { value: 'toSchedule', label: 'To Schedule', statuses: [SESSION_STATUS.TO_SCHEDULE, SESSION_STATUS.INCOMPLETE] },
-    { value: 'scheduled', label: 'Scheduled', statuses: [SESSION_STATUS.REQUEST_SUBMITTED, SESSION_STATUS.SCHEDULED] },
+    { value: 'scheduled', label: 'Scheduled', statuses: [SESSION_STATUS.REQUEST_SUBMITTED, SESSION_STATUS.SCHEDULED, SESSION_STATUS.CHANGE_REQUESTED] },
     { value: 'completed', label: 'Completed', statuses: [SESSION_STATUS.COMPLETED] }
 ]);
 
@@ -60,6 +61,95 @@ export const CONTACT_ROLES = Object.freeze(
         'Teacher', 'Other']
         .map((value) => ({ label: value, value }))
 );
+
+/** What a change request is about (the change request popup's first question). */
+export const CHANGE_REASONS = Object.freeze(
+    ['Date or time', 'Location', 'Attendees', 'Topic', 'Other'].map((value) => ({ label: value, value }))
+);
+
+/** The change reason that asks for new preferred dates and times. */
+export const CHANGE_REASON_DATE_TIME = 'Date or time';
+
+const PREFERRED_DATE_LABELS = ['First choice', 'Second choice', 'Third choice (optional)'];
+const REQUIRED_DATES = 2;
+const DUPLICATE_DATE_MESSAGE = 'You already chose this date. Pick a different one.';
+
+/**
+ * Today as yyyy-mm-dd, the earliest preferred date.
+ * @returns {string} Local date, e.g. "2026-12-05"
+ */
+export function todayIsoDate() {
+    const today = new Date();
+    const pad = (value) => String(value).padStart(2, '0');
+    return `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+}
+
+/**
+ * The three preferred date inputs (first two required).
+ * @param {string[]} dates Saved values, by position
+ * @returns {Array<{index: number, label: string, value: string, required: boolean}>} One per input
+ */
+export function buildDateFields(dates = []) {
+    return PREFERRED_DATE_LABELS.map((label, index) => ({
+        index,
+        label,
+        value: dates[index] || '',
+        required: index < REQUIRED_DATES
+    }));
+}
+
+/**
+ * Flags a preferred date that repeats an earlier one (setCustomValidity), and clears the flag otherwise.
+ * @param {Iterable<HTMLElement>} dateInputs lightning-input type="date" elements, in order
+ */
+export function markDuplicateDates(dateInputs) {
+    const seen = new Set();
+    [...dateInputs].forEach((field) => {
+        const value = field.value;
+        field.setCustomValidity(value && seen.has(value) ? DUPLICATE_DATE_MESSAGE : '');
+        if (value) {
+            seen.add(value);
+        }
+    });
+}
+
+/**
+ * A US phone number: optional +1, area code with or without ( ), then 3 + 4 digits, separated by a space,
+ * - or . (area code and exchange can't start with 0 or 1). Used as lightning-input's pattern, so no ^ or $.
+ */
+export const PHONE_PATTERN = String.raw`(?:\+?1[\s.\-]?)?(?:\([2-9]\d{2}\)\s?|[2-9]\d{2}[\s.\-]?)[2-9]\d{2}[\s.\-]?\d{4}`;
+export const PHONE_PATTERN_MESSAGE = 'Enter a 10-digit phone number, like (555) 555-0100.';
+
+const PHONE_DISALLOWED = /[^\d\s().+-]/g;
+
+/**
+ * Removes letters and other symbols from a phone input as the user types, and returns what's left.
+ * @param {HTMLElement} field lightning-input type="tel"
+ * @returns {string} The cleaned value, e.g. "(555) 555-0100"
+ */
+export function cleanPhoneInput(field) {
+    const value = field.value || '';
+    const cleaned = value.replace(PHONE_DISALLOWED, '');
+    if (cleaned !== value) {
+        field.value = cleaned;
+    }
+    return cleaned;
+}
+
+/**
+ * Shows errors on every field in a template and reports whether all are valid: base inputs, plus custom
+ * components marked class="validate" (reportValidity(), or validate() for the hours picker).
+ * @param {object} template The component's this.template
+ * @returns {boolean} True when every field is valid
+ */
+export function reportFieldsValidity(template) {
+    const baseFields = [...template.querySelectorAll('lightning-input, lightning-combobox, lightning-textarea')];
+    const customFields = [...template.querySelectorAll('.validate')];
+    return [
+        ...baseFields.map((field) => field.reportValidity()),
+        ...customFields.map((field) => (field.reportValidity ? field.reportValidity() : field.validate()))
+    ].every(Boolean);
+}
 
 /**
  * One-line address for lists and summaries.

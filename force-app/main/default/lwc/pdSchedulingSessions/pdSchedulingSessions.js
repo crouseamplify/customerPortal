@@ -1,12 +1,15 @@
 import { LightningElement } from 'lwc';
+import PdChangeRequestModal from 'c/pdChangeRequestModal';
 import PdScheduleModal from 'c/pdScheduleModal';
+import getDashboard from '@salesforce/apex/PdSchedulingController.getDashboard';
 import { SCHEDULING_STEPS, SESSION_STATUS, SESSION_TABS } from 'c/pdSchedulingUtils';
-import { MOCK_ADDRESSES, MOCK_CONTACT, MOCK_SESSIONS, MOCK_TOPICS } from 'c/pdSchedulingMockData';
+
+const LOAD_ERROR = 'We couldn’t load your PD sessions. Refresh the page or contact Support.';
 
 /**
  * "Your Sessions" section of the PD Scheduling page: tabs with counts (All, To Schedule,
- * Scheduled, Completed) and the session cards in two columns. Uses mock data until the
- * Salesforce objects behind PD sessions are known.
+ * Scheduled, Completed) and the session cards in two columns. Sessions, topics, addresses and the
+ * training contact come from PdSchedulingController (the user's PD Service Appointments).
  *
  * Cards alternate between the left and right columns (1, 3, 5… left; 2, 4, 6… right), so each
  * column stacks at its own heights, as in the design. In one column, `order` restores the
@@ -14,11 +17,39 @@ import { MOCK_ADDRESSES, MOCK_CONTACT, MOCK_SESSIONS, MOCK_TOPICS } from 'c/pdSc
  *
  * "Schedule session" and "Resume scheduling" open c-pdScheduleModal. Each saved step turns the card
  * into "Incomplete (n/3)" with its answers kept in memory; submitting moves it to "Request submitted".
+ * "Request a change" (Scheduled and Request submitted) opens c-pdChangeRequestModal; submitting
+ * turns the card into "Change requested". Nothing is saved to Salesforce yet, so a reload shows the stored statuses again.
  */
 export default class PdSchedulingSessions extends LightningElement {
-    sessions = MOCK_SESSIONS.map((session) => ({ ...session }));
-    addresses = [...MOCK_ADDRESSES];
+    sessions = [];
+    addresses = [];
+    contact = {};
+    /** Topic choices per session topic key: program → grade band → topics. */
+    topicsByKey = {};
     activeTab = SESSION_TABS[0].value;
+    isLoading = true;
+    loadError;
+
+    connectedCallback() {
+        this.loadDashboard();
+    }
+
+    /** Loads the user's sessions and the popup's choices. */
+    async loadDashboard() {
+        this.isLoading = true;
+        this.loadError = undefined;
+        try {
+            const dashboard = await getDashboard();
+            this.sessions = dashboard.sessions.map((session) => ({ ...session }));
+            this.addresses = dashboard.addresses;
+            this.contact = dashboard.contact || {};
+            this.topicsByKey = groupTopics(dashboard.topics);
+        } catch (error) {
+            this.loadError = error?.body?.message || LOAD_ERROR;
+        } finally {
+            this.isLoading = false;
+        }
+    }
 
     get tabs() {
         return SESSION_TABS.map(({ value, label, statuses }) => ({
@@ -64,6 +95,33 @@ export default class PdSchedulingSessions extends LightningElement {
         this.openScheduleModal(event.detail.sessionId);
     }
 
+    handleRequestChange(event) {
+        this.openChangeRequestModal(event.detail.sessionId);
+    }
+
+    /**
+     * Opens the change request popup; a submitted request marks the session "Change requested".
+     * @param {string} sessionId Session to change
+     */
+    async openChangeRequestModal(sessionId) {
+        const session = this.sessions.find((item) => item.id === sessionId);
+        if (!session) {
+            return;
+        }
+        await PdChangeRequestModal.open({
+            size: 'small',
+            label: `Request a change to ${session.title}`,
+            session,
+            contact: this.contact,
+            onchangerequested: (event) => {
+                event.stopPropagation();
+                this.sessions = this.sessions.map((item) => (item.id === sessionId
+                    ? { ...item, status: SESSION_STATUS.CHANGE_REQUESTED, changeRequest: event.detail.request }
+                    : item));
+            }
+        });
+    }
+
     /**
      * Opens the scheduling popup for a session; a draft reopens on the step after its last saved one.
      * @param {string} sessionId Session to schedule
@@ -79,8 +137,8 @@ export default class PdSchedulingSessions extends LightningElement {
             label: `Schedule ${session.title}`,
             session,
             addresses: this.addresses,
-            contact: MOCK_CONTACT,
-            topics: MOCK_TOPICS[session.topicKey] || {},
+            contact: this.contact,
+            topics: this.topicsByKey[session.topicKey] || {},
             savedAnswers: session.answers || {},
             startStep: isDraft ? Math.min(session.step + 1, SCHEDULING_STEPS) : 1,
             onstepsaved: (event) => {
@@ -109,4 +167,20 @@ export default class PdSchedulingSessions extends LightningElement {
                 : { ...session, status: SESSION_STATUS.INCOMPLETE, step: Math.max(session.step || 0, step), answers };
         });
     }
+}
+
+/**
+ * Nests the flat topic list from Apex by topic key, program and grade band, the shape the popup's
+ * Program → Grade band → Topic choices use.
+ * @param {Array<{key: string, program: string, gradeBand: string, topic: string}>} topics From getDashboard
+ * @returns {Object<string, Object<string, Object<string, string[]>>>} Topics by key, program and grade band
+ */
+function groupTopics(topics = []) {
+    const byKey = {};
+    topics.forEach(({ key, program, gradeBand, topic }) => {
+        const programs = (byKey[key] = byKey[key] || {});
+        const bands = (programs[program] = programs[program] || {});
+        (bands[gradeBand] = bands[gradeBand] || []).push(topic);
+    });
+    return byKey;
 }

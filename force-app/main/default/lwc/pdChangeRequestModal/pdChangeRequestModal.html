@@ -1,0 +1,100 @@
+<template>
+    <lightning-modal-body>
+        <div class="form">
+            <div class="form__top">
+                <h2 class="step-title">Request a change</h2>
+                <button type="button" class="modal-close" aria-label="Close" title="Close" onclick={handleClose}>
+                    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                        <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"></path>
+                    </svg>
+                </button>
+            </div>
+            <p class="step-intro">Tell us what needs to change. We’ll review your request and contact you to confirm.</p>
+
+            <div class="current">
+                <p class="current__session">{session.title}</p>
+                <p lwc:if={currentSchedule}>
+                    <span class="current__label">{currentScheduleLabel}</span>
+                    <span>{currentSchedule}</span>
+                </p>
+            </div>
+
+            <c-portal-chip-group
+                class="validate question"
+                label="What needs to change?"
+                options={changeReasons}
+                value={answers.reasons}
+                required
+                onchange={handleReasonsChange}
+            ></c-portal-chip-group>
+
+            <template lwc:if={isDateTimeChange}>
+                <fieldset class="question">
+                    <legend class="question__label">New preferred dates</legend>
+                    <div class="grid grid_3">
+                        <template for:each={dateFields} for:item="field">
+                            <lightning-input
+                                key={field.index}
+                                class="date-input"
+                                type="date"
+                                label={field.label}
+                                value={field.value}
+                                min={minDate}
+                                required={field.required}
+                                data-index={field.index}
+                                message-when-range-underflow="Choose today or a later date."
+                                onchange={handleDateChange}
+                            ></lightning-input>
+                        </template>
+                    </div>
+                </fieldset>
+                <c-shipping-address-hours-picker
+                    class="validate question hours-picker"
+                    label="Preferred time (local)"
+                    from-label="Start"
+                    to-label="End"
+                    start-minutes={timeBounds.start}
+                    end-minutes={timeBounds.end}
+                    step-minutes={timeBounds.step}
+                    value={answers.hours}
+                    required
+                    onchange={handleHoursChange}
+                ></c-shipping-address-hours-picker>
+            </template>
+
+            <lightning-textarea
+                class="question"
+                label="Tell us more"
+                placeholder="e.g. we need to move this to the afternoon, or the location changed to Lincoln Elementary"
+                value={answers.details}
+                required
+                onchange={handleDetailsChange}
+            ></lightning-textarea>
+
+            <h3 class="section-heading">Contact</h3>
+            <template lwc:if={isEditingContact}>
+                <div class="grid contact-grid question">
+                    <lightning-input label="First name" value={answers.contact.firstName} required data-contact="firstName" onchange={handleContactChange}></lightning-input>
+                    <lightning-input label="Last name" value={answers.contact.lastName} required data-contact="lastName" onchange={handleContactChange}></lightning-input>
+                    <lightning-input class="contact-grid__full" type="email" label="Email" value={answers.contact.email} required data-contact="email" onchange={handleContactChange}></lightning-input>
+                    <lightning-input type="tel" label="Phone" value={answers.contact.phone} required pattern={phonePattern} message-when-pattern-mismatch={phonePatternMessage} data-contact="phone" onchange={handleContactChange}></lightning-input>
+                </div>
+            </template>
+            <p lwc:else class="contact question">
+                <span>{contactSummary}</span>
+                <button type="button" class="link-button" onclick={handleEditContact}>Change</button>
+            </p>
+
+            <div lwc:if={showErrorBanner} class="alert alert_error" role="alert">
+                <lightning-icon icon-name="utility:error" size="x-small" alternative-text=""></lightning-icon>
+                <div>Complete the highlighted fields to continue.</div>
+            </div>
+        </div>
+    </lightning-modal-body>
+    <lightning-modal-footer>
+        <div class="actions">
+            <button type="button" class="btn btn_ghost" onclick={handleClose}>Cancel</button>
+            <button type="button" class="btn btn_primary" onclick={handleSubmit}>Submit request</button>
+        </div>
+    </lightning-modal-footer>
+</template>

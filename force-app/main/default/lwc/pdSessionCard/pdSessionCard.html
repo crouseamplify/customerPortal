@@ -2,7 +2,17 @@
     <article class="card">
         <div class="card__body">
             <h3 class="card__title">{session.title}</h3>
-            <p class="card__description">{session.description}</p>
+            <div lwc:if={session.description} class="description">
+                <p id="description" class={descriptionClass}>{session.description}</p>
+                <button
+                    lwc:if={canExpandDescription}
+                    type="button"
+                    class="description__toggle"
+                    aria-expanded={descriptionAriaExpanded}
+                    aria-controls="description"
+                    onclick={handleToggleDescription}
+                >{descriptionToggleLabel}</button>
+            </div>
             <div class="status-row">
                 <div class="status-group">
                     <span class="status-label">Status:</span>
@@ -11,7 +21,7 @@
                 </div>
                 <template lwc:if={actionLabel}>
                     <button type="button" class="action-button" onclick={handleAction}>
-                        <lightning-icon icon-name="utility:event" size="x-small" alternative-text=""></lightning-icon>
+                        <lightning-icon icon-name={actionIcon} size="x-small" alternative-text=""></lightning-icon>
                         <span>{actionLabel}</span>
                     </button>
                 </template>

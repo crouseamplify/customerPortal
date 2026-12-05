@@ -47,3 +47,9 @@
         display: contents;
     }
 }
+
+/* Spinner area while sessions load */
+.loading {
+    position: relative;
+    min-height: 6rem;
+}

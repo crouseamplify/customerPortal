@@ -32,11 +32,44 @@
 }
 
 .card__description {
-    max-width: 361px;
     margin: 0;
     font-size: 0.85em;
     font-weight: 300;
     line-height: 1.5;
+}
+
+/* Product descriptions can run long: show three lines until the user expands them. */
+.card__description_clamped {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+}
+
+.description__toggle {
+    margin: 2px 0 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    font-size: 0.85em;
+    font-weight: 500;
+    color: var(--dxp-s-link-text-color, var(--dxp-g-brand, #9c0d63));
+    cursor: pointer;
+}
+
+.description__toggle:hover {
+    text-decoration: underline;
+}
+
+.description__toggle:focus {
+    outline: none;
+}
+
+.description__toggle:focus-visible {
+    outline: 2px solid var(--portal-focus-ring, #ce86b1);
+    outline-offset: 2px;
 }
 
 /* Status row */

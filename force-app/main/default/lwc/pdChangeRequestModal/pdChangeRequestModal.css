@@ -1,0 +1,57 @@
+@import 'c/portalModalStyles';
+
+.form {
+    padding: 8px 8px 0;
+    color: var(--portal-grey-05);
+}
+
+/* Title with our close button on the right */
+.form__top {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+.form__top .modal-close {
+    flex-shrink: 0;
+    margin: -4px -4px 0 auto;
+}
+
+/* Session and current date and time, so the customer sees what they're changing */
+.current {
+    margin: 0 0 20px;
+    padding: 10px 12px;
+    border-radius: var(--portal-radius);
+    background: var(--portal-grey-01);
+}
+
+.current__session {
+    margin: 0 0 4px;
+    font-weight: 700;
+}
+
+.current__label {
+    font-weight: 700;
+}
+
+.contact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 12px;
+}
+
+/* First and last name side by side, then email and phone on their own lines */
+.contact-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.contact-grid__full {
+    grid-column: 1 / -1;
+}
+
+@media (max-width: 30em) {
+    .contact-grid {
+        grid-template-columns: 1fr;
+    }
+}

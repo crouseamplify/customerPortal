@@ -166,7 +166,7 @@
                         <lightning-input label="First name" value={answers.contact.firstName} required data-contact="firstName" onchange={handleContactChange}></lightning-input>
                         <lightning-input label="Last name" value={answers.contact.lastName} required data-contact="lastName" onchange={handleContactChange}></lightning-input>
                         <lightning-input type="email" label="Email" value={answers.contact.email} required data-contact="email" onchange={handleContactChange}></lightning-input>
-                        <lightning-input type="tel" label="Phone" value={answers.contact.phone} required data-contact="phone" onchange={handleContactChange}></lightning-input>
+                        <lightning-input type="tel" label="Phone" value={answers.contact.phone} required pattern={phonePattern} message-when-pattern-mismatch={phonePatternMessage} data-contact="phone" onchange={handleContactChange}></lightning-input>
                         <lightning-combobox
                             label="Role"
                             placeholder="Select"

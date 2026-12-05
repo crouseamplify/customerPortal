@@ -1,0 +1,159 @@
+/* Shared styles for portal popups (LightningModal), from the onboarding wizard prototype (OnboardingModal /
+   Modal / btn-oval). Import with: @import 'c/portalModalStyles'; It includes portalStyles. */
+@import 'c/portalStyles';
+
+:host {
+    /* The modal renders outside the page, so it brings the portal tokens with it; it sizes to the
+       dialog rather than acting as a query container. */
+    container-type: normal;
+
+    /* White body and a gray footer band with no rule above it. Both default to the theme's
+       --dxp-g-root (the gray page color); lightning-modal-body/-footer read these SLDS hooks. */
+    --slds-c-modal-content-color-background: #fff;
+    --slds-c-modal-footer-color-background: var(--portal-grey-01);
+    --slds-c-modal-sizing-border: 0;
+}
+
+.hours-picker {
+    display: block;
+    max-width: 26rem;
+}
+
+/* Headings */
+.session-name {
+    margin: 0 0 4px;
+    font-size: 0.875em;
+    color: var(--portal-text-secondary);
+}
+
+.step-title {
+    margin: 0 0 12px;
+    font-family: var(--dxp-s-text-heading-extra-large-font-family, inherit);
+    font-size: 1.953em;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--portal-grey-05);
+}
+
+.step-intro {
+    margin: 0 0 20px;
+}
+
+.section-heading {
+    margin: 8px 0 10px;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+/* Questions */
+.question {
+    display: block;
+    margin: 0 0 20px;
+    padding: 0;
+    border: 0;
+}
+
+.question__label {
+    display: block;
+    margin-bottom: 0.35rem;
+    padding: 0;
+    font-size: var(--dxp-s-form-element-label-font-size, 0.8125rem);
+    color: var(--dxp-s-form-element-label-color, inherit);
+}
+
+.hint {
+    margin: 0 0 0.5rem;
+    font-size: 0.875em;
+    color: var(--portal-text-secondary);
+}
+
+.grid {
+    display: grid;
+    gap: 12px 16px;
+    align-items: start;
+}
+
+.grid_2 {
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+
+.grid_3 {
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+}
+
+
+.alert {
+    margin: 0 0 8px;
+}
+
+/* Footer actions: Back on the left, primary on the right */
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 8px;
+}
+
+.actions > :last-child {
+    margin-left: auto;
+}
+
+.btn {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    height: 2.5em;
+    padding: 0 1.5em;
+    border: 1px solid transparent;
+    border-radius: 1.25em;
+    background: transparent;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.6;
+    color: var(--portal-grey-05);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.2s linear, background-color 0.2s linear, border-color 0.2s linear;
+}
+
+.btn_ghost:hover {
+    background: rgba(0, 0, 0, 0.05);
+}
+
+.btn_ghost:active {
+    background: rgba(0, 0, 0, 0.1);
+}
+
+.btn_primary {
+    background: var(--portal-berry);
+    color: #fff;
+}
+
+.btn_primary:hover {
+    background: var(--portal-berry-dark);
+}
+
+.btn_primary:active {
+    background: #2f041e;
+}
+
+.btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.btn:focus {
+    outline: none;
+}
+
+.btn:focus-visible {
+    box-shadow: 0 0 0 0.125em #fff, 0 0 0 0.3125em var(--portal-brand);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btn {
+        transition: none;
+    }
+}

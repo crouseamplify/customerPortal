@@ -2,6 +2,6 @@
 <LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
     <apiVersion>66.0</apiVersion>
     <isExposed>false</isExposed>
-    <masterLabel>PD Scheduling Mock Data</masterLabel>
-    <description>Mock PD sessions for the dashboard until the backing Salesforce objects are known.</description>
+    <masterLabel>Portal Modal Styles</masterLabel>
+    <description>Shared CSS for portal popups: frame hooks, headings, questions, footer actions and buttons.</description>
 </LightningComponentBundle>
