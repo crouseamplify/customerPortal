@@ -1,0 +1,197 @@
+/* Measurements from the PD Scheduling prototype (PdSchedulingPage card, status and details rules). */
+:host {
+    display: block;
+    color: var(--portal-grey-05, #20242f);
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: 6.5px;
+    box-sizing: border-box;
+    padding: 22px 11px 11px;
+    border-radius: 0.4em;
+    background: #fff;
+    box-shadow: var(--portal-shadow-basic, 0 0 1px 1px #0000000d, 0 1px 3px #00000012, 0 1px 2px #0000001f);
+}
+
+.card__body {
+    display: flex;
+    flex-direction: column;
+    gap: 6.5px;
+    padding: 0 11px;
+}
+
+/* Theme panel Heading 1 font; size and weight from the design */
+.card__title {
+    margin: 0;
+    font-family: var(--dxp-s-text-heading-extra-large-font-family, inherit);
+    font-size: 1.125em;
+    font-weight: 700;
+    line-height: 1.53;
+}
+
+.card__description {
+    max-width: 361px;
+    margin: 0;
+    font-size: 0.85em;
+    font-weight: 300;
+    line-height: 1.5;
+}
+
+/* Status row */
+.status-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 13px;
+}
+
+.status-group {
+    display: flex;
+    align-items: center;
+    gap: 6.5px;
+    min-width: 0;
+}
+
+.status-label {
+    font-size: 0.85em;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+}
+
+.completed-date {
+    font-size: 0.85em;
+    font-weight: 300;
+    white-space: nowrap;
+}
+
+/* Secondary button with an icon (prototype .btn.btn-secondary.btn-small) */
+.action-button {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    height: 2.125rem;
+    padding: 0 1em;
+    border: 1px solid var(--portal-grey-03, #bdbdbd);
+    border-radius: 0.4em;
+    background: #fff;
+    font-family: inherit;
+    font-size: 0.85em;
+    font-weight: 400;
+    line-height: 1.6;
+    color: var(--portal-grey-05, #20242f);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.2s linear, border-color 0.2s linear;
+}
+
+.action-button:hover {
+    border-color: var(--portal-grey-05, #20242f);
+}
+
+.action-button:active {
+    background: #e6e6e6;
+}
+
+.action-button:focus {
+    outline: none;
+}
+
+.action-button:focus-visible {
+    outline: 2px solid var(--portal-focus-ring, #ce86b1);
+    outline-offset: 2px;
+}
+
+lightning-icon {
+    --slds-c-icon-color-foreground-default: var(--portal-grey-05, #20242f);
+}
+
+/* Session details */
+.details {
+    padding: 0 11px;
+}
+
+.details_open {
+    display: flex;
+    flex-direction: column;
+    gap: 6.5px;
+    padding: 0 11px 11px;
+    border-radius: 0.4em;
+    background: var(--portal-grey-01, #f6f6f6);
+}
+
+.details-toggle {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 5.5px;
+    margin: 0;
+    padding: 5.5px 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    font-size: 0.85em;
+    font-weight: 500;
+    line-height: 22px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: inherit;
+    cursor: pointer;
+}
+
+.details-toggle:hover .details-toggle__label {
+    text-decoration: underline;
+}
+
+.details-toggle:focus {
+    outline: none;
+}
+
+.details-toggle:focus-visible {
+    outline: 2px solid var(--portal-focus-ring, #ce86b1);
+    outline-offset: 2px;
+    border-radius: 3px;
+}
+
+.details-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 26px;
+    padding: 0 11px;
+}
+
+.details-grid[hidden] {
+    display: none;
+}
+
+.details-column {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.detail-row {
+    margin: 0;
+    font-size: 0.85em;
+    line-height: 22px;
+}
+
+.detail-label {
+    margin-right: 0.25em;
+    font-weight: 500;
+}
+
+@container (max-width: 760px) {
+    .status-row {
+        align-items: flex-start;
+    }
+
+    .details-grid {
+        grid-template-columns: 1fr;
+    }
+}

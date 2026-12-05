@@ -1,0 +1,240 @@
+<template>
+    <lightning-modal-body>
+        <div class="wizard">
+            <div class="wizard__top">
+                <ol class="tracker" aria-label="Scheduling steps">
+                    <template for:each={stepItems} for:item="item">
+                        <li key={item.number} class="tracker__item">
+                            <span lwc:if={item.showConnector} class="tracker__connector" aria-hidden="true"></span>
+                            <span class={item.className} aria-current={item.ariaCurrent}>
+                                <span class="step__number">{item.number}</span>
+                                <span class="step__label">{item.label}</span>
+                            </span>
+                        </li>
+                    </template>
+                </ol>
+                <button type="button" class="modal-close" aria-label="Close" title="Close" onclick={handleClose}>
+                    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                        <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- New address: its own screen, then back to the step with the address selected -->
+            <div lwc:if={isAdding} class="screen screen_from-right">
+                <nav class="crumbs" aria-label="Breadcrumb">
+                    <ol>
+                        <li><button type="button" class="link-button" onclick={handleCancelAdd}>{stepLabel}</button></li>
+                        <li aria-current="page">{addScreen.title}</li>
+                    </ol>
+                </nav>
+                <h2 class="step-title">{addScreen.title}</h2>
+                <p class="step-intro">{addScreen.intro}</p>
+                <c-portal-address-form lwc:ref="addressForm" notice={addScreen.notice}></c-portal-address-form>
+            </div>
+            <div lwc:else class={stepScreenClass}>
+                <p class="session-name">{session.title}</p>
+                <h2 class="step-title">{stepTitle}</h2>
+                <p class="step-intro">{stepIntro}</p>
+
+                <!-- Step 1: dates and time -->
+                <template lwc:if={isStep1}>
+                    <fieldset class="question">
+                        <legend class="question__label">Preferred dates</legend>
+                        <div class="grid grid_3">
+                            <template for:each={dateFields} for:item="field">
+                                <lightning-input
+                                    key={field.index}
+                                    class="date-input"
+                                    type="date"
+                                    label={field.label}
+                                    value={field.value}
+                                    min={minDate}
+                                    required={field.required}
+                                    data-index={field.index}
+                                    message-when-range-underflow="Choose today or a later date."
+                                    onchange={handleDateChange}
+                                ></lightning-input>
+                            </template>
+                        </div>
+                    </fieldset>
+                    <c-shipping-address-hours-picker
+                        class="validate hours-picker"
+                        label="Preferred time (local)"
+                        from-label="Start"
+                        to-label="End"
+                        start-minutes={timeBounds.start}
+                        end-minutes={timeBounds.end}
+                        step-minutes={timeBounds.step}
+                        value={answers.hours}
+                        required
+                        data-field="hours"
+                        onchange={handleValueChange}
+                    ></c-shipping-address-hours-picker>
+                </template>
+
+                <!-- Step 2: session details -->
+                <template lwc:if={isStep2}>
+                    <c-shipping-address-yes-no
+                        class="validate question"
+                        label="Training location"
+                        choices={locationChoices}
+                        value={answers.location}
+                        required
+                        data-field="location"
+                        onchange={handleValueChange}
+                    ></c-shipping-address-yes-no>
+                    <c-portal-address-picker
+                        lwc:if={isOnsite}
+                        class="validate question"
+                        label="Training site"
+                        addresses={addressList}
+                        value={answers.trainingAddressId}
+                        required
+                        data-field="trainingAddressId"
+                        onchange={handleValueChange}
+                        onaddrequest={handleAddRequest}
+                    ></c-portal-address-picker>
+                    <lightning-input
+                        class="question attendee-count"
+                        type="number"
+                        label="Number of attendees"
+                        min="1"
+                        step="1"
+                        value={answers.attendeeCount}
+                        data-field="attendeeCount"
+                        onchange={handleValueChange}
+                    ></lightning-input>
+                    <c-portal-chip-group
+                        class="validate question"
+                        label="Type of attendees"
+                        options={attendeeTypes}
+                        value={answers.attendeeTypes}
+                        data-field="attendeeTypes"
+                        onchange={handleValueChange}
+                    ></c-portal-chip-group>
+                    <c-portal-chip-group
+                        class="validate question"
+                        label="Participating grades"
+                        options={grades}
+                        value={answers.grades}
+                        required
+                        data-field="grades"
+                        onchange={handleValueChange}
+                    ></c-portal-chip-group>
+                    <fieldset lwc:if={isStrengthen} class="question">
+                        <legend class="question__label">Session topic</legend>
+                        <p class="hint">Choose a program, grade band and topic for this session.</p>
+                        <div class="grid grid_3">
+                            <lightning-combobox
+                                label="Program"
+                                placeholder="Select"
+                                options={programOptions}
+                                value={answers.program}
+                                required
+                                data-field="program"
+                                onchange={handleProgramChange}
+                            ></lightning-combobox>
+                            <lightning-combobox
+                                label="Grade band"
+                                placeholder="Select"
+                                options={gradeBandOptions}
+                                value={answers.gradeBand}
+                                disabled={noProgram}
+                                required
+                                data-field="gradeBand"
+                                onchange={handleGradeBandChange}
+                            ></lightning-combobox>
+                            <lightning-combobox
+                                label="Topic"
+                                placeholder="Select"
+                                options={topicOptions}
+                                value={answers.topic}
+                                disabled={noGradeBand}
+                                required
+                                data-field="topic"
+                                onchange={handleValueChange}
+                            ></lightning-combobox>
+                        </div>
+                    </fieldset>
+                </template>
+
+                <!-- Step 3: contact and materials -->
+                <template lwc:if={isStep3}>
+                    <h3 class="section-heading">Training contact</h3>
+                    <div class="grid grid_2 question">
+                        <lightning-input label="First name" value={answers.contact.firstName} required data-contact="firstName" onchange={handleContactChange}></lightning-input>
+                        <lightning-input label="Last name" value={answers.contact.lastName} required data-contact="lastName" onchange={handleContactChange}></lightning-input>
+                        <lightning-input type="email" label="Email" value={answers.contact.email} required data-contact="email" onchange={handleContactChange}></lightning-input>
+                        <lightning-input type="tel" label="Phone" value={answers.contact.phone} required data-contact="phone" onchange={handleContactChange}></lightning-input>
+                        <lightning-combobox
+                            label="Role"
+                            placeholder="Select"
+                            options={contactRoles}
+                            value={answers.contact.role}
+                            required
+                            data-contact="role"
+                            onchange={handleContactChange}
+                        ></lightning-combobox>
+                    </div>
+
+                    <template lwc:if={isLaunch}>
+                        <h3 class="section-heading">Training materials</h3>
+                        <c-shipping-address-yes-no
+                            lwc:if={canShipToSite}
+                            class="validate question"
+                            label={shipToSiteLabel}
+                            value={answers.materialsToSite}
+                            required
+                            data-field="materialsToSite"
+                            onchange={handleValueChange}
+                        ></c-shipping-address-yes-no>
+                        <c-portal-address-picker
+                            lwc:if={showMaterialsPicker}
+                            class="validate question"
+                            label="Ship materials to"
+                            addresses={addressList}
+                            value={answers.materialsAddressId}
+                            required
+                            data-field="materialsAddressId"
+                            onchange={handleValueChange}
+                            onaddrequest={handleAddRequest}
+                        ></c-portal-address-picker>
+                    </template>
+
+                    <h3 class="section-heading">Anything else?</h3>
+                    <div class="grid grid_2">
+                        <lightning-textarea
+                            label="Scheduling time considerations"
+                            placeholder="e.g. no sessions during testing week"
+                            value={answers.considerations}
+                            data-field="considerations"
+                            onchange={handleValueChange}
+                        ></lightning-textarea>
+                        <lightning-textarea
+                            label="Additional comments"
+                            value={answers.comments}
+                            data-field="comments"
+                            onchange={handleValueChange}
+                        ></lightning-textarea>
+                    </div>
+                </template>
+
+                <div lwc:if={showErrorBanner} class="alert alert_error" role="alert">
+                    <lightning-icon icon-name="utility:error" size="x-small" alternative-text=""></lightning-icon>
+                    <div>Complete the highlighted fields to continue.</div>
+                </div>
+            </div>
+        </div>
+    </lightning-modal-body>
+    <lightning-modal-footer>
+        <div lwc:if={isAdding} class="actions">
+            <button type="button" class="btn btn_ghost" onclick={handleCancelAdd}>Cancel</button>
+            <button type="button" class="btn btn_primary" disabled={isSavingAddress} onclick={handleUseAddress}>Use this address</button>
+        </div>
+        <div lwc:else class="actions">
+            <button lwc:if={showBack} type="button" class="btn btn_ghost" onclick={handleBack}>Back</button>
+            <button type="button" class="btn btn_primary" onclick={handleNext}>{nextLabel}</button>
+        </div>
+    </lightning-modal-footer>
+</template>

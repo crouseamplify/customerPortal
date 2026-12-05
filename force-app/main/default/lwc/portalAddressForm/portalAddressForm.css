@@ -1,0 +1,11 @@
+@import 'c/portalStyles';
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.name {
+    max-width: 24rem;
+}

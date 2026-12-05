@@ -1,0 +1,38 @@
+/* Measurements from the PD Scheduling prototype (PdSchedulingPage statusPill). */
+:host {
+    display: inline-flex;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5.5px;
+    padding: 2px 11px 2px 5.5px;
+    border-radius: 0.4em;
+    font-size: 0.85em;
+    font-weight: 500;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+
+.chip_neutral {
+    background: var(--portal-grey-01, #f6f6f6);
+    color: var(--portal-text-secondary, #444c63);
+}
+
+.chip_alert {
+    background: var(--portal-alert-lightest, #fbf6e6);
+    color: var(--portal-text-secondary, #444c63);
+}
+
+.chip_success {
+    background: var(--portal-success-lightest, #e6f3f0);
+    color: var(--portal-success-dark, #005040);
+}
+
+.chip__icon {
+    display: block;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+}

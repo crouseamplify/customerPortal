@@ -1,0 +1,32 @@
+<template>
+    <section class="sessions">
+        <h2 class="sessions__title">Your Sessions</h2>
+        <c-portal-tabs
+            label="Session filters"
+            tabs={tabs}
+            value={activeTab}
+            count-assistive-text="sessions"
+            onchange={handleTabChange}
+        ></c-portal-tabs>
+        <div role="tabpanel" aria-label={activeTabLabel}>
+            <template lwc:if={hasSessions}>
+                <div class="grid">
+                    <template for:each={columns} for:item="column">
+                        <div key={column.key} class="column">
+                            <template for:each={column.sessions} for:item="item">
+                                <c-pd-session-card
+                                    key={item.session.id}
+                                    style={item.orderStyle}
+                                    session={item.session}
+                                    onschedule={handleSchedule}
+                                    onresume={handleResume}
+                                ></c-pd-session-card>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+            </template>
+            <p lwc:else class="empty">No sessions to show.</p>
+        </div>
+    </section>
+</template>

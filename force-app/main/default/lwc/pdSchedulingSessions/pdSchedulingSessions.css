@@ -1,0 +1,49 @@
+@import 'c/portalStyles';
+
+/* Measurements from the PD Scheduling prototype (PdSchedulingPage sessions, sectionTitle, grid, column). */
+.sessions {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+/* Theme panel Heading 1 font; size and weight from the design */
+.sessions__title {
+    margin: 0 0 13px;
+    font-family: var(--dxp-s-text-heading-extra-large-font-family, inherit);
+    font-size: 1.5625em;
+    font-weight: 700;
+    line-height: 1.3;
+    text-align: left;
+    color: var(--portal-grey-05);
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 26px;
+}
+
+.column {
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+    min-width: 0;
+}
+
+.empty {
+    margin: 0;
+    font-size: 0.85em;
+}
+
+/* One column: drop the column wrappers so the cards sit in the grid in their original order. */
+@container (max-width: 760px) {
+    .grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .column {
+        display: contents;
+    }
+}

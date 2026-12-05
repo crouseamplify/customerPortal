@@ -1,8 +1,7 @@
 import { LightningElement, api } from 'lwc';
 
-const EARLIEST_MINUTES = 6 * 60;
-const LATEST_MINUTES = 18 * 60;
-const STEP_MINUTES = 30;
+// Shipping defaults: 6:00 AM–6:00 PM in 30-minute steps. Other callers can set their own bounds.
+const DEFAULT_BOUNDS = Object.freeze({ start: 6 * 60, end: 18 * 60, step: 30 });
 const SEPARATOR = ' – ';
 const RANGE_SPLIT = /\s*(?:-|–|—|to)\s*/i;
 const TIME_PART = /^(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?\s*m?\.?$/i;
@@ -58,9 +57,10 @@ function parseTime(text, isStart) {
 /**
  * Reads saved free text ("8AM-3PM", "8-3", "7:30 AM – 3:00 PM") into a range the picker can show.
  * @param {string} text Hours_of_Operation__c value
+ * @param {{start: number, end: number, step: number}} [bounds] Picker bounds in minutes (defaults to the shipping picker's)
  * @returns {{from: number, to: number}|null} Range, or null when it can't be shown in the picker
  */
-export function parseRange(text) {
+export function parseRange(text, bounds = DEFAULT_BOUNDS) {
     if (!text) {
         return null;
     }
@@ -70,12 +70,13 @@ export function parseRange(text) {
     }
     const from = parseTime(parts[0], true);
     const to = parseTime(parts[1], false);
-    const fits = (value) => value !== null && value >= EARLIEST_MINUTES && value <= LATEST_MINUTES && value % STEP_MINUTES === 0;
+    const fits = (value) => value !== null && value >= bounds.start && value <= bounds.end && value % bounds.step === 0;
     return fits(from) && fits(to) && to > from ? { from, to } : null;
 }
 
 /**
- * Delivery hours as two dropdowns (From / To) in 30-minute steps, 6:00 AM–6:00 PM (option B).
+ * Time range as two dropdowns (From / To). Defaults to delivery hours in 30-minute steps,
+ * 6:00 AM–6:00 PM (option B); set start-minutes, end-minutes and step-minutes for other ranges.
  * Saves the same text format the Add and Edit flows store today.
  *
  * @fires change - detail: { value } with the formatted range, or '' when incomplete
@@ -83,10 +84,41 @@ export function parseRange(text) {
 export default class ShippingAddressHoursPicker extends LightningElement {
     @api label = 'What hours can you receive deliveries?';
     @api required = false;
+    @api fromLabel = 'From';
+    @api toLabel = 'To';
 
+    /** Earliest time, in minutes after midnight. */
+    @api
+    get startMinutes() {
+        return this.bounds.start;
+    }
+    set startMinutes(minutes) {
+        this.setBound('start', minutes);
+    }
+
+    /** Latest time, in minutes after midnight. */
+    @api
+    get endMinutes() {
+        return this.bounds.end;
+    }
+    set endMinutes(minutes) {
+        this.setBound('end', minutes);
+    }
+
+    /** Minutes between options. */
+    @api
+    get stepMinutes() {
+        return this.bounds.step;
+    }
+    set stepMinutes(minutes) {
+        this.setBound('step', minutes);
+    }
+
+    bounds = { ...DEFAULT_BOUNDS };
     fromValue = '';
     toValue = '';
     unreadableValue = '';
+    endCleared = false;
     _value = '';
 
     /**
@@ -100,19 +132,44 @@ export default class ShippingAddressHoursPicker extends LightningElement {
     }
     set value(text) {
         this._value = text ?? '';
-        const range = parseRange(this._value);
+        this.applyValue();
+    }
+
+    setBound(key, minutes) {
+        const number = Number(minutes);
+        if (Number.isFinite(number)) {
+            this.bounds = { ...this.bounds, [key]: number };
+            this.applyValue();
+        }
+    }
+
+    // Re-read the saved text whenever it or the bounds change (property order isn't guaranteed).
+    applyValue() {
+        const range = parseRange(this._value, this.bounds);
         this.fromValue = range ? String(range.from) : '';
         this.toValue = range ? String(range.to) : '';
         this.unreadableValue = range || !this._value ? '' : this._value;
     }
 
     get fromOptions() {
-        return this.buildOptions(EARLIEST_MINUTES, LATEST_MINUTES - STEP_MINUTES);
+        const { start, end, step } = this.bounds;
+        return this.buildOptions(start, end - step);
     }
 
     get toOptions() {
-        const start = this.fromValue ? Number(this.fromValue) + STEP_MINUTES : EARLIEST_MINUTES + STEP_MINUTES;
-        return this.buildOptions(start, LATEST_MINUTES);
+        const { start, end, step } = this.bounds;
+        const first = this.fromValue ? Number(this.fromValue) + step : start + step;
+        return this.buildOptions(first, end);
+    }
+
+    renderedCallback() {
+        if (!this.endCleared) {
+            return;
+        }
+        this.endCleared = false;
+        const endField = this.template.querySelector('.hours__to');
+        endField.setCustomValidity(`Choose a time after ${formatTime(Number(this.fromValue))}.`);
+        endField.reportValidity();
     }
 
     get hasUnreadableValue() {
@@ -131,14 +188,20 @@ export default class ShippingAddressHoursPicker extends LightningElement {
     }
 
     handleFromChange(event) {
+        // lightning-combobox's change event bubbles out of this component; parents only get ours.
+        event.stopPropagation();
         this.fromValue = event.detail.value;
         if (this.toValue && Number(this.toValue) <= Number(this.fromValue)) {
+            // The end no longer follows the start: clear it and say why (shown after render).
             this.toValue = '';
+            this.endCleared = true;
         }
         this.notifyChange();
     }
 
     handleToChange(event) {
+        event.stopPropagation();
+        event.target.setCustomValidity('');
         this.toValue = event.detail.value;
         this.notifyChange();
     }
@@ -154,7 +217,7 @@ export default class ShippingAddressHoursPicker extends LightningElement {
 
     buildOptions(first, last) {
         const options = [];
-        for (let minutes = first; minutes <= last; minutes += STEP_MINUTES) {
+        for (let minutes = first; minutes <= last; minutes += this.bounds.step) {
             options.push({ label: formatTime(minutes), value: String(minutes) });
         }
         return options;

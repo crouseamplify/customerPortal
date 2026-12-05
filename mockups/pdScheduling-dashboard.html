@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Professional Development Scheduling — Dashboard Mockup</title>
+<!-- Site stylesheets, downloaded from the Staging LWR site (see assets/site-styles) -->
+<link rel="stylesheet" href="assets/site-styles/salesforce-lightning-design-system.min.css">
+<link rel="stylesheet" href="assets/site-styles/dxp-site-spacing-styling-hooks.min.css">
+<link rel="stylesheet" href="assets/site-styles/dxp-styling-hooks.min.css">
+<link rel="stylesheet" href="assets/site-styles/site-theme.css">
+<link rel="stylesheet" href="assets/site-styles/dxp-slds-extensions.min.css">
+<style>
+    [hidden] { display: none !important; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #fff; font-family: var(--dxp-g-root-font-family); color: var(--dxp-g-root-contrast); font-size: 0.875rem; }
+    h1, h2, h3, p { margin: 0; }
+    button { font-family: inherit; cursor: pointer; }
+    svg { display: block; }
+
+    /* Page header */
+    .page-header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 2rem; border-bottom: 1px solid #e5e5e5; background: #f8f8f8; }
+    .page-header .title { font-size: 1.125rem; font-weight: 600; }
+    .page-header .crumb { color: #706e6b; font-size: 0.8125rem; margin-left: 0.5rem; }
+    .page-header .crumb::before { content: "/"; margin-right: 0.5rem; color: #a0a0a0; }
+    .search { display: flex; align-items: center; gap: 0.5rem; width: 20rem; padding: 0.5rem 0.75rem; border: 1px solid #8c8c8c; border-radius: 0.25rem; background: #fff; color: #5c5c5c; font-style: italic; }
+
+    .container { max-width: 70rem; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
+
+    /* Title row + Schedule button */
+    .title-row { display: flex; align-items: center; justify-content: space-between; }
+    .title-row .name { display: flex; align-items: center; gap: 0.5rem; font-size: 1.0625rem; }
+    .btn { border-radius: 0.25rem; padding: 0.5rem 1rem; font-size: 0.8125rem; font-weight: 600; line-height: 1.25; }
+    .btn-brand { background: var(--dxp-g-brand); color: #fff; border: 1px solid var(--dxp-g-brand); }
+    .btn-outline { background: #fff; color: #181818; border: 1px solid #8c8c8c; padding: 0.375rem 0.875rem; }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 2rem; margin-top: 1.5rem; border-bottom: 4px solid #e8e8e8; }
+    .tab { padding: 0.5rem 0.25rem; font-size: 0.8125rem; font-weight: 600; background: none; border: 0; border-bottom: 4px solid transparent; margin-bottom: -4px; color: #181818; display: flex; gap: 0.5rem; align-items: center; }
+    .tab.active { border-bottom-color: var(--dxp-g-brand); }
+    .tab .count { background: #e5e5e5; border-radius: 999px; padding: 0 0.4rem; font-size: 0.6875rem; font-weight: 500; }
+
+    h2.section { font-size: 1.5rem; font-weight: 300; margin: 1.5rem 0 1rem; }
+    h3.col-title { font-size: 1.375rem; font-weight: 300; }
+
+    /* Summary cards */
+    .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+    .summary-card { text-align: left; font: inherit; color: inherit; cursor: pointer; border: 1px solid #e0e0e0; border-radius: 0.5rem; padding: 0.875rem 1rem; box-shadow: 0 2px 4px rgba(0,0,0,.12); background: #fff; }
+    .summary-card:hover { border-color: var(--dxp-g-brand); }
+    .summary-card[aria-pressed="true"] { border-color: var(--dxp-g-brand); box-shadow: 0 0 0 2px var(--dxp-g-brand), 0 2px 4px rgba(0,0,0,.12); background: #f3f8ff; }
+    .empty { font-size: 0.8125rem; color: #706e6b; font-style: italic; padding: 0.5rem 0; }
+    .summary-card .family { font-size: 0.8125rem; letter-spacing: 0.02em; text-transform: uppercase; }
+    .summary-card .num { display: flex; align-items: baseline; gap: 0.75rem; margin: 0.5rem 0; }
+    .summary-card .num strong { font-size: 1.25rem; font-weight: 600; }
+    .summary-card .num span { font-size: 0.8125rem; }
+    .summary-card .hint { font-size: 0.6875rem; font-style: italic; color: #444; }
+
+    /* Two-column body */
+    .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; margin-top: 1.5rem; align-items: start; }
+    .col-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .icon-btn { background: none; border: 0; padding: 0.25rem; color: #181818; }
+
+    /* Program / session cards */
+    .card { border: 1px solid #e0e0e0; border-radius: 0.5rem; background: #fff; padding: 1rem; margin-bottom: 0.75rem; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    .meta { display: flex; align-items: center; gap: 0.75rem; font-size: 0.6875rem; color: #444; }
+    .meta span { display: inline-flex; align-items: center; gap: 0.25rem; }
+    .pill { border: 1px solid #5c5c5c; border-radius: 999px; padding: 0.1rem 0.6rem; font-size: 0.6875rem; font-weight: 600; background: #fff; color: #181818; }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; }
+    .card .program { font-size: 0.8125rem; font-weight: 600; margin-top: 0.5rem; }
+    .card .program.plain { font-weight: 400; margin-top: 0.75rem; }
+    .details-link { display: inline-flex; align-items: center; gap: 0.15rem; font-size: 0.625rem; text-decoration: underline; margin-top: 0.15rem; background: none; border: 0; padding: 0; color: #181818; }
+    .card .desc { font-size: 0.6875rem; color: #444; line-height: 1.5; max-width: 22rem; margin-top: 0.5rem; }
+    .card-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+    .avail { text-align: right; white-space: nowrap; }
+    .avail .big { font-size: 1.125rem; }
+    .avail .of { font-size: 0.8125rem; margin-left: 0.5rem; }
+    .avail .progress-link { display: block; font-size: 0.625rem; font-style: italic; text-decoration: underline; margin-top: 0.15rem; }
+
+    /* Incomplete scheduling status */
+    .incomplete { text-align: right; font-size: 0.6875rem; }
+    .incomplete .label { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .step-bar { display: flex; gap: 2px; margin-top: 0.4rem; width: 8.5rem; margin-left: auto; }
+    .step-bar i { flex: 1; height: 3px; background: #dcdcdc; }
+    .step-bar i.on { background: #2e844a; }
+    .incomplete .step { font-size: 0.5625rem; margin-top: 0.25rem; }
+
+    /* Draft date row */
+    .slot { display: flex; align-items: center; justify-content: space-between; background: #f3f3f3; border-radius: 0.375rem; padding: 0.625rem 0.75rem; margin-top: 0.75rem; }
+    .slot .when { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; }
+    .slot .when .dot { color: #444; }
+    .slot .grades { font-size: 0.6875rem; color: #444; }
+    .slot .subject { display: inline-block; border: 1px solid var(--dxp-g-brand); color: var(--dxp-g-brand); border-radius: 999px; padding: 0 0.6rem; font-size: 0.6875rem; background: #fff; margin-right: 0.5rem; }
+    .slot .stack { display: flex; flex-direction: column; gap: 0.4rem; }
+    .slot .ellipsis { font-size: 0.6875rem; color: #706e6b; }
+
+    /* Scheduled panel */
+    .panel { border: 1px solid #e0e0e0; border-radius: 0.5rem; padding: 1rem; }
+    .toggle { display: flex; gap: 0.4rem; }
+    .toggle button.active { background: #444; border-color: #444; color: #fff; }
+    .toggle button { background: #ececec; border: 1px solid #c9c9c9; border-radius: 0.2rem; font-size: 0.6875rem; padding: 0.1rem 0.4rem; color: #444; }
+    .month-row { display: flex; align-items: center; justify-content: space-between; margin: 0.75rem 0; }
+    .month-row strong { font-size: 0.9375rem; }
+    .month-row .nav { display: flex; align-items: center; gap: 0.5rem; }
+    .nav button { background: #eee; border: 1px solid #c9c9c9; border-radius: 0.2rem; width: 1.25rem; height: 1.25rem; padding: 0; display: flex; align-items: center; justify-content: center; }
+    .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.4rem; margin-bottom: 1rem; }
+    .day { font: inherit; color: inherit; cursor: pointer; width: 100%; border: 1px solid #d8d8d8; border-radius: 0.25rem; padding: 0.4rem 0 0.3rem; text-align: center; box-shadow: 0 1px 2px rgba(0,0,0,.1); background: #fff; }
+    .day.today .dom { color: var(--dxp-g-brand); font-weight: 700; }
+    .day.selected { border-color: var(--dxp-g-brand); box-shadow: 0 0 0 2px var(--dxp-g-brand); background: #f3f8ff; }
+    .day .dow { font-size: 0.625rem; color: #444; }
+    .day .dom { font-size: 0.8125rem; font-weight: 500; margin: 0.15rem 0; }
+    .day .dots { height: 6px; display: flex; justify-content: center; gap: 2px; }
+    .day .dots i { width: 5px; height: 5px; border-radius: 50%; background: #2e844a; }
+    .columns.single { grid-template-columns: 1fr; }
+    .completed-pill { background: #e5e5e5; color: #444; border-radius: 999px; padding: 0.15rem 0.7rem; font-size: 0.6875rem; font-weight: 600; }
+    .scheduled-pill { background: #2e7d5b; color: #fff; border-radius: 999px; padding: 0.15rem 0.7rem; font-size: 0.6875rem; font-weight: 600; }
+    .scheduled-card { padding: 0.875rem; }
+    .slot-edit { align-items: flex-start; }
+
+    /* Scheduling modal */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 1.5rem; z-index: 100; }
+    .modal { background: #fff; border-radius: 0.5rem; width: 100%; max-width: 62rem; max-height: calc(100vh - 3rem); overflow: auto; padding: 1.25rem 1.5rem 1.5rem; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+    .modal-close { background: none; border: 0; font-size: 1.5rem; line-height: 1; padding: 0.25rem; color: #181818; }
+    .modal-title-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 0.75rem; }
+    .modal-title { font-size: 1.125rem; font-weight: 300; }
+    .modal-step-count { font-size: 0.625rem; }
+    .progress { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; margin-top: 0.5rem; }
+    .progress .seg { height: 3px; background: #d9d9d9; position: relative; }
+    .progress .seg i { position: absolute; left: 0; top: 0; bottom: 0; background: #2e844a; width: 0; }
+    .progress .seg.done i { width: 100%; }
+    .progress .seg.current i { width: 12%; }
+    .progress .lbl { font-size: 0.625rem; margin-top: 0.4rem; }
+    .modal-body { display: grid; grid-template-columns: 15rem 1fr; gap: 1.5rem; margin-top: 1.25rem; }
+    .rail { display: flex; flex-direction: column; border-right: 1px solid #c9c9c9; padding-right: 1.5rem; min-height: 24rem; }
+    .rail .program { font-size: 0.8125rem; font-weight: 600; margin-top: 0.5rem; }
+    .rail .desc { font-size: 0.6875rem; color: #444; line-height: 1.5; margin-top: 0.4rem; }
+    .rail .hint { font-size: 0.75rem; color: #706e6b; font-style: italic; margin-top: 0.75rem; }
+    .rail-summary { background: #f3f3f3; border-radius: 0.375rem; padding: 0.625rem; margin-top: 0.75rem; font-size: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; }
+    .specialist { background: #e3f1ea; border-radius: 0.25rem; padding: 0.35rem 0.5rem; font-size: 0.6875rem; display: flex; align-items: center; gap: 0.4rem; }
+    .specialist b { color: #2e844a; }
+    .rail-row { display: flex; align-items: center; gap: 0.5rem; }
+    .discard { margin-top: auto; padding-top: 1rem; background: none; border: 0; color: #c23934; font-size: 0.6875rem; text-align: left; padding-left: 0; }
+    .step-pane h4 { font-size: 0.8125rem; font-weight: 400; margin: 0 0 1rem; }
+    .field { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 1rem; }
+    .field label { font-size: 0.6875rem; color: #444; }
+    .field select, .field input { font: inherit; font-size: 0.8125rem; padding: 0.45rem 0.6rem; border: 1px solid #8c8c8c; border-radius: 0.25rem; background: #fff; color: #181818; }
+    .field select:disabled { background: #f3f3f3; color: #8c8c8c; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; }
+    .field-help { font-size: 0.625rem; color: #706e6b; }
+    .modal-foot { display: flex; justify-content: space-between; margin-top: 1.5rem; }
+    .btn[disabled] { opacity: .45; cursor: not-allowed; }
+    .placeholder { color: #706e6b; font-style: italic; font-size: 0.8125rem; }
+
+    .field-row.two { grid-template-columns: 16rem 13rem; }
+    .field-row.contact { grid-template-columns: 1fr 1fr; }
+    .group-label { font-size: 0.75rem; margin: 0.25rem 0 0.5rem; }
+    .multi { position: relative; }
+    .multi-btn { width: 100%; text-align: left; font: inherit; font-size: 0.8125rem; padding: 0.45rem 0.6rem; border: 1px solid #8c8c8c; border-radius: 0.25rem; background: #fff; display: flex; justify-content: space-between; gap: 0.5rem; }
+    .multi-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .multi-panel { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; margin-top: 2px; background: #fff; border: 1px solid #8c8c8c; border-radius: 0.25rem; padding: 0.4rem 0.6rem; box-shadow: 0 4px 10px rgba(0,0,0,.2); }
+    .multi-panel label { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; color: #181818; padding: 0.2rem 0; }
+    .chips { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.25rem; }
+    .chip { font: inherit; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.75rem; border: 1px solid #d8d8d8; border-radius: 999px; background: #fff; color: #5c5c5c; }
+    .chip .badge { background: #e8e8e8; color: #5c5c5c; border-radius: 999px; min-width: 1.15rem; height: 1.15rem; padding: 0 0.3rem; display: inline-flex; align-items: center; justify-content: center; font-size: 0.6875rem; }
+    .chip.on { color: #181818; font-weight: 700; box-shadow: 0 1px 4px rgba(0,0,0,.25); border-color: #c9c9c9; }
+    .chip.on .badge { color: #fff; }
+    .loc { display: flex; align-items: center; gap: 0.75rem; border: 1px solid #c9c9c9; border-radius: 0.25rem; padding: 0.75rem; margin-bottom: 0.5rem; font-size: 0.75rem; cursor: pointer; }
+    .loc .name { white-space: nowrap; }
+    .loc .tag { background: #ececec; color: #444; border-radius: 999px; padding: 0 0.5rem; font-size: 0.6875rem; }
+    .loc .addr { margin-left: auto; text-align: right; color: #444; }
+    .add-address { display: flex; width: 14rem; margin: 0.5rem auto 0; justify-content: center; align-items: center; gap: 0.4rem; font: inherit; font-size: 0.8125rem; border: 1px dashed #8c8c8c; border-radius: 0.25rem; background: #fff; padding: 0.6rem; }
+    .address-form { border: 1px solid #c9c9c9; border-radius: 0.25rem; padding: 0.75rem; margin-top: 0.5rem; background: #fafafa; }
+    .address-form .field-row { grid-template-columns: 1fr 1fr 1fr; }
+    .address-actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+    .rail-summary .chipline { display: flex; align-items: center; }
+</style>
+</head>
+<body>
+
+<!-- Header (the gray side-nav from the design frame is intentionally omitted) -->
+<header class="page-header">
+    <div>
+        <span class="title">Implementation dashboard</span><span class="crumb">Professional Development Scheduling</span>
+    </div>
+    <div class="search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#181818" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        implementation search
+    </div>
+</header>
+
+<main class="container">
+
+    <div class="title-row">
+        <div class="name">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="#444"><circle cx="12" cy="7" r="4"/><path d="M3 20l3-8h12l3 8z"/></svg>
+            Professional Development Scheduling
+        </div>
+        <button class="btn btn-brand" type="button" id="scheduleBtn">Schedule</button>
+    </div>
+
+    <nav class="tabs" id="tabs" aria-label="Session views">
+        <button class="tab active" type="button" data-tab="all">All</button>
+        <button class="tab" type="button" data-tab="toSchedule">To Schedule <span class="count" id="toScheduleBadge"></span></button>
+        <button class="tab" type="button" data-tab="scheduled">Scheduled <span class="count" id="scheduledBadge"></span></button>
+        <button class="tab" type="button" data-tab="completed">Completed <span class="count" id="completedBadge"></span></button>
+    </nav>
+
+    <h2 class="section">Your Sessions</h2>
+
+    <section class="summary" id="summary"></section>
+
+    <div class="columns" id="columns">
+
+        <!-- To Schedule -->
+        <section id="toSchedulePane">
+            <div class="col-head">
+                <h3 class="col-title">To Schedule (<span id="toScheduleCount"></span>)</h3>
+                <button class="icon-btn" type="button" aria-label="Filter">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#181818" stroke-width="2"><path d="M3 7h10M17 7h4M3 17h4M11 17h10"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+                </button>
+            </div>
+            <div id="toScheduleList"></div>
+            <p class="empty" id="toScheduleEmpty" hidden>No programs to schedule for the selected filters.</p>
+        </section>
+
+        <!-- Scheduled -->
+        <section id="scheduledPane">
+            <div class="col-head">
+                <h3 class="col-title">Scheduled (<span id="scheduledCount"></span>)</h3>
+            </div>
+            <div class="panel">
+                <div class="toggle"><button type="button" id="upcomingBtn">Upcoming</button><button type="button" id="todayBtn">Today</button></div>
+                <div class="month-row">
+                    <strong id="monthLabel"></strong>
+                    <div class="nav">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#181818" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+                        <button type="button" id="prevWeek" aria-label="Previous week">‹</button>
+                        <button type="button" id="nextWeek" aria-label="Next week">›</button>
+                    </div>
+                </div>
+                <div class="week" id="week"></div>
+                <div id="scheduledList"></div>
+                <p class="empty" id="scheduledEmpty" hidden>No scheduled sessions for the selected filters.</p>
+            </div>
+        </section>
+
+        <!-- Completed -->
+        <section id="completedPane" hidden>
+            <div class="col-head">
+                <h3 class="col-title">Completed (<span id="completedCount"></span>)</h3>
+            </div>
+            <div id="completedList"></div>
+            <p class="empty" id="completedEmpty" hidden>No completed sessions for the selected filters.</p>
+        </section>
+    </div>
+</main>
+
+<!-- Scheduling modal -->
+<div class="modal-overlay" id="modalOverlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <button class="modal-close" type="button" id="modalClose" aria-label="Close">×</button>
+        <div class="modal-title-row">
+            <h2 class="modal-title" id="modalTitle">Scheduling</h2>
+            <span class="modal-step-count" id="stepCount"></span>
+        </div>
+        <div class="progress" id="progress"></div>
+
+        <div class="modal-body">
+            <aside class="rail" id="rail"></aside>
+            <div>
+                <div class="step-pane" id="step1">
+                    <h4>Select date and program</h4>
+                    <div class="field" style="max-width:24rem">
+                        <label for="programSelect">Program</label>
+                        <select id="programSelect"></select>
+                    </div>
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="dateInput">Date</label>
+                            <input type="date" id="dateInput">
+                        </div>
+                        <div class="field">
+                            <label for="startSelect">Start time</label>
+                            <select id="startSelect"></select>
+                        </div>
+                        <div class="field">
+                            <label for="endSelect">End time</label>
+                            <select id="endSelect"></select>
+                        </div>
+                    </div>
+                    <div class="field" style="max-width:12rem">
+                        <label for="subjectSelect">Subject</label>
+                        <select id="subjectSelect"></select>
+                    </div>
+                    <p class="field-help">Times are Eastern (EST), 7:00am – 6:00pm in 30-minute increments.</p>
+                </div>
+                <div class="step-pane" id="step2" hidden></div>
+                <div class="step-pane" id="step3" hidden></div>
+
+                <div class="modal-foot">
+                    <button class="btn btn-outline" type="button" id="backBtn" style="visibility:hidden">Back</button>
+                    <button class="btn btn-brand" type="button" id="nextBtn">Next</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ---------- Mock data ----------
+    // Mock "today" so the demo is stable regardless of the real date.
+    const TODAY = '2026-08-03';
+    const FAMILIES = [
+        { name: 'Launch', hint: 'Initial trainings and getting started' },
+        { name: 'Strengthen', hint: 'Lorem ipsum ipsum' },
+        { name: 'Advance', hint: 'Lorem ipsum ipsum' },
+        { name: 'Coach', hint: 'Lorem ipsum ipsum' }
+    ];
+    const LOREM = 'Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Aenean commodo ligula eget dolor. Aenean massa. Star sociis natoque penatibus et magnis dis.';
+    const FULL_DAY = '9:00am – 3:00pm (EST)';
+    const HALF_DAY = '9:00am – 12:00pm (EST)';
+
+    // total = seats purchased for the program
+    const PROGRAMS = [
+        { id: 'itt',  family: 'Launch',     title: 'Initial Teacher Training',                         length: '1 day',    time: FULL_DAY, total: 8 },
+        { id: 'tsa',  family: 'Strengthen', title: 'Teaching to the Standards and Adaptations',        length: '2 days',   time: FULL_DAY, total: 6 },
+        { id: 'dlia', family: 'Advance',    title: 'Differentiated Learning and Integrated Assessment', length: 'half day', time: HALF_DAY, total: 5 },
+        { id: 'icc',  family: 'Coach',      title: 'Instructional Coaching Cycle',                     length: 'half day', time: HALF_DAY, total: 4 }
+    ];
+
+    // status: draft | scheduled | completed. Drafts carry the wizard step they stopped on and
+    // the wizard answers saved so far (`saved`), which Resume restores.
+    const SESSIONS = [
+        { program: 'itt',  status: 'scheduled', date: '2026-08-03', subject: 'Math',    grades: '5, 6' },
+        { program: 'itt',  status: 'scheduled', date: '2026-08-04', subject: 'Science', grades: '5, 6' },
+        { program: 'itt',  status: 'scheduled', date: '2026-08-04', subject: 'CKLA',    grades: '2, 3, 4' },
+        { program: 'itt',  status: 'scheduled', date: '2026-08-12', subject: 'Math',    grades: '3, 4' },
+        { program: 'itt',  status: 'completed', date: '2026-07-14', subject: 'CKLA',    grades: '1, 2' },
+        { program: 'itt',  status: 'draft',     date: '2026-08-13', step: 2,
+          saved: { start: 540, end: 900, subject: 'Math' } },
+        { program: 'itt',  status: 'draft',     date: '2026-08-18', step: 1, saved: {} },
+
+        { program: 'tsa',  status: 'scheduled', date: '2026-08-20', subject: 'CKLA',    grades: '1, 2' },
+        { program: 'tsa',  status: 'scheduled', date: '2026-09-01', subject: 'Math',    grades: '6, 7' },
+        { program: 'tsa',  status: 'completed', date: '2026-06-10', subject: 'Science', grades: '3, 4' },
+
+        { program: 'dlia', status: 'scheduled', date: '2026-08-06', subject: 'Science', grades: '4, 5' },
+        { program: 'dlia', status: 'completed', date: '2026-06-24', subject: 'Math',    grades: '2, 3' },
+        { program: 'dlia', status: 'completed', date: '2026-07-08', subject: 'CKLA',    grades: '1, 2, 3' },
+        { program: 'dlia', status: 'draft',     date: '2026-08-14', step: 3,
+          saved: { start: 540, end: 720, subject: 'Science', types: ['Teachers', 'Interventionists'], attendees: '25',
+                   grades: ['2', '3', '4'], location: 'a1', contact: { first: 'Jordan', last: '', email: '', phone: '', role: '' } } },
+
+        { program: 'icc',  status: 'scheduled', date: '2026-08-27', subject: 'Math',    grades: '7, 8' }
+    ];
+
+    // ---------- Derived data ----------
+    const programById = id => PROGRAMS.find(p => p.id === id);
+    const familyOfSession = s => programById(s.program).family;
+    const countFor = (programId, status) => SESSIONS.filter(s => s.program === programId && s.status === status).length;
+    const availableSeats = p => p.total - SESSIONS.filter(s => s.program === p.id).length;
+
+    // ---------- Date helpers ----------
+    const DOW = ['SUN', 'MON', 'TUES', 'WED', 'THU', 'FRI', 'SAT'];
+    const DOW_LONG = ['Sun', 'Mon', 'Tues', 'Wed', 'Thurs', 'Fri', 'Sat'];
+    const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const toDate = iso => new Date(iso + 'T12:00:00');
+    const toIso = date => date.toISOString().slice(0, 10);
+    const addDays = (iso, n) => { const d = toDate(iso); d.setDate(d.getDate() + n); return toIso(d); };
+    const weekStart = iso => addDays(iso, -toDate(iso).getDay());
+    const formatDay = iso => { const d = toDate(iso); return DOW_LONG[d.getDay()] + ', ' + MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getDate(); };
+
+    // ---------- Card templates ----------
+    const ICON_CAL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#444" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+    const ICON_WARN = '<svg width="14" height="14" viewBox="0 0 24 24"><path d="M12 2L1 21h22z" fill="#e5a50a"/><path d="M12 9v5M12 17v1" stroke="#fff" stroke-width="2"/></svg>';
+
+    const metaRow = p => '<div class="meta"><span class="pill">' + p.family + '</span><span>📍 In-person</span><span>⏳ ' + p.length + '</span></div>';
+
+    function draftCard(s) {
+        const p = programById(s.program);
+        const bar = [1, 2, 3].map(n => '<i' + (n <= s.step ? ' class="on"' : '') + '></i>').join('');
+        return '<article class="card">' +
+            '<div class="card-top"><div>' + metaRow(p) +
+            '<div class="program">' + p.title + '</div><button class="details-link" type="button">See details ⌄</button></div>' +
+            '<div class="incomplete"><span class="label">' + ICON_WARN + 'Scheduling incomplete</span>' +
+            '<div class="step-bar">' + bar + '</div><div class="step">Step ' + s.step + ' of 3</div></div></div>' +
+            '<div class="slot"><div class="stack"><div class="when">' + ICON_CAL + formatDay(s.date) +
+            ' <span class="dot">•</span> ' + p.time + '</div><div class="ellipsis">...</div></div>' +
+            '<button class="btn btn-outline" type="button" data-action="resume" data-program="' + p.id + '" data-date="' + s.date + '">Resume</button></div></article>';
+    }
+
+    function programCard(p) {
+        const drafts = countFor(p.id, 'draft');
+        return '<article class="card">' + metaRow(p) +
+            '<div class="card-top"><div class="program plain">' + p.title + '</div>' +
+            '<div class="avail"><span class="big">' + availableSeats(p) + '</span><span class="of">/ ' + p.total + ' available</span>' +
+            (drafts ? '<a class="progress-link" href="#">' + drafts + ' in progress</a>' : '') + '</div></div>' +
+            '<div class="card-foot"><p class="desc">' + LOREM + '</p>' +
+            '<button class="btn btn-outline" type="button" data-action="schedule" data-program="' + p.id + '">Schedule</button></div></article>';
+    }
+
+    function sessionCard(s) {
+        const p = programById(s.program);
+        const done = s.status === 'completed';
+        return '<article class="card scheduled-card">' +
+            '<div class="card-top"><div>' + metaRow(p) +
+            '<div class="program plain" style="margin-top:.75rem">' + p.title + '</div>' +
+            '<button class="details-link" type="button">See details ⌄</button></div>' +
+            '<span class="' + (done ? 'completed-pill' : 'scheduled-pill') + '">' + (done ? 'Completed' : 'Scheduled') + '</span></div>' +
+            '<div class="slot slot-edit"><div class="stack"><div class="when">' + ICON_CAL + formatDay(s.date) +
+            ' <span class="dot">•</span> ' + p.time + '</div>' +
+            '<div class="grades"><span class="subject">' + s.subject + '</span>Grades | ' + s.grades + '</div></div>' +
+            (done ? '' : '<button class="icon-btn" type="button" aria-label="Edit session">✎</button>') + '</div></article>';
+    }
+
+    // ---------- State ----------
+    const $ = id => document.getElementById(id);
+    const activeFamilies = new Set();   // empty = show everything
+    let activeTab = 'all';
+    let viewStart = weekStart(TODAY);   // first day (Sunday) of the strip
+    let selectedDay = null;             // ISO date or null
+
+    const byDate = (a, b) => a.date.localeCompare(b.date);
+    const matchesFamily = family => !activeFamilies.size || activeFamilies.has(family);
+
+    // ---------- One-time render ----------
+    function renderSummary() {
+        $('summary').innerHTML = FAMILIES.map(f => {
+            const programs = PROGRAMS.filter(p => p.family === f.name).map(p => p.id);
+            const mine = SESSIONS.filter(s => programs.includes(s.program));
+            const used = mine.filter(s => s.status !== 'draft').length;
+            const total = PROGRAMS.filter(p => p.family === f.name).reduce((sum, p) => sum + p.total, 0);
+            return '<button type="button" class="summary-card" aria-pressed="false" data-family="' + f.name + '">' +
+                '<div class="family">' + f.name + '</div>' +
+                '<div class="num"><strong>' + used + '</strong><span>/ ' + total + ' sessions scheduled</span></div>' +
+                '<div class="hint">' + f.hint + '</div></button>';
+        }).join('');
+        document.querySelectorAll('.summary-card').forEach(card => card.addEventListener('click', () => {
+            const on = card.getAttribute('aria-pressed') !== 'true';
+            card.setAttribute('aria-pressed', on);
+            on ? activeFamilies.add(card.dataset.family) : activeFamilies.delete(card.dataset.family);
+            render();
+        }));
+    }
+
+    // ---------- Render on every state change ----------
+    function render() {
+        const sessionsByStatus = status => SESSIONS.filter(s => s.status === status && matchesFamily(familyOfSession(s))).sort(byDate);
+
+        // To Schedule: drafts first, then programs with seats left
+        const drafts = sessionsByStatus('draft');
+        const programs = PROGRAMS.filter(p => matchesFamily(p.family) && availableSeats(p) > 0);
+        $('toScheduleList').innerHTML = drafts.map(draftCard).join('') + programs.map(programCard).join('');
+        $('toScheduleCount').textContent = drafts.length + programs.length;
+        $('toScheduleEmpty').hidden = drafts.length + programs.length > 0;
+
+        // Scheduled: upcoming only, narrowed to the selected day
+        const scheduledAll = sessionsByStatus('scheduled').filter(s => s.date >= TODAY);
+        const scheduled = scheduledAll.filter(s => !selectedDay || s.date === selectedDay);
+        $('scheduledList').innerHTML = scheduled.map(sessionCard).join('');
+        $('scheduledCount').textContent = scheduled.length;
+        $('scheduledEmpty').hidden = scheduled.length > 0;
+
+        // Completed
+        const completed = sessionsByStatus('completed').reverse();
+        $('completedList').innerHTML = completed.map(sessionCard).join('');
+        $('completedCount').textContent = completed.length;
+        $('completedEmpty').hidden = completed.length > 0;
+
+        renderWeek(scheduledAll);
+        renderTabs();
+    }
+
+    // Week strip: dots reflect family-filtered sessions, not the day selection
+    function renderWeek(scheduledAll) {
+        $('week').innerHTML = '';
+        for (let i = 0; i < 7; i++) {
+            const iso = addDays(viewStart, i);
+            const count = scheduledAll.filter(s => s.date === iso).length;
+            const day = document.createElement('button');
+            day.type = 'button';
+            day.className = 'day' + (iso === TODAY ? ' today' : '') + (iso === selectedDay ? ' selected' : '');
+            day.setAttribute('aria-pressed', iso === selectedDay);
+            day.innerHTML = '<div class="dow">' + DOW[i] + '</div><div class="dom">' + toDate(iso).getDate() +
+                '</div><div class="dots">' + '<i></i>'.repeat(count) + '</div>';
+            day.addEventListener('click', () => { selectedDay = selectedDay === iso ? null : iso; render(); });
+            $('week').appendChild(day);
+        }
+
+        const first = toDate(viewStart), last = toDate(addDays(viewStart, 6));
+        $('monthLabel').textContent = first.getMonth() === last.getMonth()
+            ? MONTHS[first.getMonth()] + ' ' + first.getFullYear()
+            : MONTHS[first.getMonth()] + ' – ' + MONTHS[last.getMonth()] + ' ' + last.getFullYear();
+
+        // Today is active when today is the selected day; otherwise Upcoming
+        $('todayBtn').classList.toggle('active', selectedDay === TODAY);
+        $('upcomingBtn').classList.toggle('active', selectedDay !== TODAY);
+    }
+
+    // Tab badges are overall totals (not narrowed by the family filters)
+    function renderTabs() {
+        $('toScheduleBadge').textContent = PROGRAMS.reduce((sum, p) =>
+            sum + p.total - countFor(p.id, 'scheduled') - countFor(p.id, 'completed'), 0);
+        $('scheduledBadge').textContent = SESSIONS.filter(s => s.status === 'scheduled' && s.date >= TODAY).length;
+        $('completedBadge').textContent = SESSIONS.filter(s => s.status === 'completed').length;
+
+        document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === activeTab));
+        $('toSchedulePane').hidden = !['all', 'toSchedule'].includes(activeTab);
+        $('scheduledPane').hidden = !['all', 'scheduled'].includes(activeTab);
+        $('completedPane').hidden = activeTab !== 'completed';
+        $('columns').classList.toggle('single', activeTab !== 'all');
+    }
+
+    // ---------- Events ----------
+    document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => { activeTab = tab.dataset.tab; render(); }));
+    $('prevWeek').addEventListener('click', () => { viewStart = addDays(viewStart, -7); render(); });
+    $('nextWeek').addEventListener('click', () => { viewStart = addDays(viewStart, 7); render(); });
+    $('upcomingBtn').addEventListener('click', () => { selectedDay = null; render(); });
+    $('todayBtn').addEventListener('click', () => { selectedDay = TODAY; viewStart = weekStart(TODAY); render(); });
+
+    // ---------- Scheduling modal ----------
+    const STEP_LABELS = ['Date and program', 'Session details', 'Contact and materials'];
+    const SUBJECTS = ['CKLA', 'Math', 'Science'];
+    const ATTENDEE_TYPES = ['Teachers', 'Interventionists', 'Coaches', 'Administrators', 'Other'];
+    const ROLES = ['Principal', 'Assistant Principal', 'Instructional Coach', 'Teacher', 'District Administrator', 'Other'];
+    const GRADES = [
+        { key: 'PK', label: 'Pre K/TK', badge: 'PK' }, { key: 'K', label: 'Kindergarten', badge: 'K' },
+        ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => ({ key: String(n), label: 'Grade', badge: String(n) })),
+        { key: '9+', label: 'Grade', badge: '9+' }
+    ];
+    const GRADE_COLORS = ['#8bc34a', '#4ba3dd', '#2f5fa8', '#e6a23c', '#9c6ade', '#e8685f', '#2aa198', '#7a8793', '#c0508f', '#6b8e23', '#3b7ea1'];
+
+    // Addresses the customer already has on file
+    const ADDRESSES = [
+        { id: 'a1', name: 'Lincoln elementary',   type: 'School', addr: '375 MT Oliver Rd Washington, DC 20022 United States' },
+        { id: 'a2', name: 'Washington elementary', type: 'School', addr: '456 Benjamin Rd Washington, DC 20022 United States' }
+    ];
+    const EVENT_LOCATION = 'event';
+
+    let wizard;
+    const newWizard = () => ({
+        step: 1, descOpen: false, program: '', date: '', start: '', end: '', subject: '', draftDate: '',
+        types: [], typesOpen: false, attendees: '', grades: [], location: '',
+        contact: { first: '', last: '', email: '', phone: '', role: '' },
+        shipTo: EVENT_LOCATION, shipAddresses: [], addingAddress: null
+    });
+
+    const esc = text => String(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const clock = mins => {
+        const h = Math.floor(mins / 60), m = mins % 60;
+        return ((h + 11) % 12 + 1) + ':' + String(m).padStart(2, '0') + (h < 12 ? 'am' : 'pm');
+    };
+    const parseClock = text => {
+        const [, h, m, ap] = text.match(/(\d+):(\d+)(am|pm)/);
+        return (Number(h) % 12 + (ap === 'pm' ? 12 : 0)) * 60 + Number(m);
+    };
+    // 7:00am through 6:00pm in 30-minute steps
+    const TIME_SLOTS = Array.from({ length: 23 }, (_, i) => 420 + i * 30);
+    const defaultHours = program => program.time.split(' (')[0].split(' – ').map(parseClock);
+    const locationById = id => ADDRESSES.find(a => a.id === id) || wizard.shipAddresses.find(a => a.id === id);
+
+    function timeOptions(slots, selected) {
+        return '<option value="">Select</option>' + slots.map(t =>
+            '<option value="' + t + '"' + (String(t) === String(selected) ? ' selected' : '') + '>' + clock(t) + '</option>').join('');
+    }
+
+    function openWizard(programId, draftDate) {
+        wizard = newWizard();
+        wizard.program = programId || '';
+        wizard.date = draftDate || '';
+        wizard.draftDate = draftDate || '';
+        const program = programById(programId);
+        if (program) { [wizard.start, wizard.end] = defaultHours(program); }
+
+        // Resume: jump to the step the draft stopped on with its saved answers restored
+        const draft = draftDate && SESSIONS.find(s => s.status === 'draft' && s.program === programId && s.date === draftDate);
+        if (draft) {
+            wizard.step = draft.step;
+            const saved = structuredClone(draft.saved || {});
+            Object.assign(wizard, saved, { contact: Object.assign(wizard.contact, saved.contact) });
+        }
+
+        const options = PROGRAMS.filter(p => availableSeats(p) > 0 || p.id === programId);
+        $('programSelect').innerHTML = '<option value="">Select a program</option>' + options.map(p =>
+            '<option value="' + p.id + '"' + (p.id === wizard.program ? ' selected' : '') + '>' + p.family + ': ' + p.title + '</option>').join('');
+        $('subjectSelect').innerHTML = '<option value="">Select</option>' + SUBJECTS.map(x => '<option>' + x + '</option>').join('');
+        $('dateInput').min = TODAY;
+        $('dateInput').value = wizard.date;
+
+        $('modalOverlay').hidden = false;
+        renderWizard();
+        if (wizard.step === 1) { $('programSelect').focus(); }
+    }
+
+    function closeWizard() { $('modalOverlay').hidden = true; }
+
+    function completeWizard() {
+        // A resumed draft is replaced by the finished session
+        const draftAt = SESSIONS.findIndex(s => s.status === 'draft' && s.program === wizard.program && s.date === wizard.draftDate);
+        if (draftAt >= 0 && wizard.draftDate) { SESSIONS.splice(draftAt, 1); }
+        SESSIONS.push({ program: wizard.program, status: 'scheduled', date: wizard.date, subject: wizard.subject,
+            grades: GRADES.filter(g => wizard.grades.includes(g.key)).map(g => g.key).join(', ') });
+        closeWizard();
+        render();
+    }
+
+    // ---------- Validation per step ----------
+    const stepValid = [
+        null,
+        () => wizard.program && wizard.date >= TODAY && wizard.start !== '' && wizard.end !== '' && wizard.subject,
+        () => wizard.types.length && Number(wizard.attendees) > 0 && wizard.grades.length && wizard.location,
+        () => { const c = wizard.contact; return c.first.trim() && c.last.trim() && /^\S+@\S+\.\S+$/.test(c.email) && c.role && wizard.shipTo; }
+    ];
+
+    // ---------- Rendering ----------
+    function renderWizard() {
+        $('stepCount').textContent = 'Step ' + wizard.step + ' of 3';
+        $('progress').innerHTML = STEP_LABELS.map((label, i) =>
+            '<div><div class="seg' + (i + 1 < wizard.step ? ' done' : i + 1 === wizard.step ? ' current' : '') + '"><i></i></div>' +
+            '<div class="lbl">' + label + '</div></div>').join('');
+
+        [1, 2, 3].forEach(n => { $('step' + n).hidden = n !== wizard.step; });
+        $('backBtn').style.visibility = wizard.step === 1 ? 'hidden' : 'visible';
+        $('nextBtn').textContent = wizard.step === 3 ? 'Complete scheduling' : 'Next';
+
+        if (wizard.step === 1) {
+            // Time pickers: end must be after start
+            $('startSelect').innerHTML = timeOptions(TIME_SLOTS, wizard.start);
+            $('endSelect').innerHTML = timeOptions(TIME_SLOTS.filter(t => wizard.start === '' || t > wizard.start), wizard.end);
+            $('endSelect').disabled = wizard.start === '';
+            $('subjectSelect').value = wizard.subject;
+        }
+        if (wizard.step === 2) { renderStep2(); }
+        if (wizard.step === 3) { renderStep3(); }
+        updateChrome();
+    }
+
+    // Cheap refresh used by text inputs so typing never loses focus
+    function updateChrome() {
+        $('nextBtn').disabled = !stepValid[wizard.step]();
+        renderRail();
+    }
+
+    function renderRail() {
+        const p = programById(wizard.program);
+        const rail = $('rail');
+        if (!p) {
+            rail.innerHTML = '<div class="hint">Choose a program to see its details.</div>';
+        } else {
+            const when = wizard.date ? formatDay(wizard.date) : '';
+            const time = wizard.start !== '' && wizard.end !== '' ? clock(wizard.start) + ' – ' + clock(wizard.end) + ' (EST)' : '';
+            const showDetails = wizard.step === 3;
+            const loc = locationById(wizard.location);
+            const gradeKeys = GRADES.filter(g => wizard.grades.includes(g.key)).map(g => g.key).join(', ');
+            rail.innerHTML = metaRow(p) + '<div class="program">' + p.title + '</div>' +
+                '<button class="details-link" type="button" id="descToggle">See description ⌄</button>' +
+                '<p class="desc" id="descText"' + (wizard.descOpen ? '' : ' hidden') + '>' + LOREM + '</p>' +
+                (when || time ? '<div class="rail-summary">' +
+                    (when ? '<div class="specialist"><b>✔</b> Learning specialist available</div>' : '') +
+                    (when ? '<div class="rail-row">' + ICON_CAL + when + '</div>' : '') +
+                    (time ? '<div style="padding-left:1.5rem">' + time + '</div>' : '') +
+                    (wizard.subject ? '<div style="padding-left:1.5rem"><span class="subject" style="display:inline-block;border:1px solid var(--dxp-g-brand);color:var(--dxp-g-brand);border-radius:999px;padding:0 .6rem;font-size:.6875rem;background:#fff">' + wizard.subject + '</span></div>' : '') +
+                    (showDetails ? '<div>Participants: ' + wizard.types.join(', ') + '</div><div>Attendees: ' + wizard.attendees + '</div>' +
+                        '<div>Grades | ' + gradeKeys + '</div>' + (loc ? '<div>📍 ' + loc.name + '</div>' : '') : '') +
+                    '</div>' : '');
+            $('descToggle').addEventListener('click', () => { wizard.descOpen = !wizard.descOpen; $('descText').hidden = !wizard.descOpen; });
+        }
+        rail.insertAdjacentHTML('beforeend', '<button class="discard" type="button" id="discardBtn">Discard changes</button>');
+        $('discardBtn').addEventListener('click', closeWizard);
+    }
+
+    const addressForm = scope => '<div class="address-form" data-scope="' + scope + '">' +
+        '<div class="field-row"><div class="field"><label>Name</label><input id="addrName"></div>' +
+        '<div class="field"><label>Street</label><input id="addrStreet"></div>' +
+        '<div class="field"><label>City</label><input id="addrCity"></div></div>' +
+        '<div class="field-row"><div class="field"><label>State</label><input id="addrState"></div>' +
+        '<div class="field"><label>ZIP</label><input id="addrZip"></div><div></div></div>' +
+        '<div class="address-actions"><button class="btn btn-outline" type="button" data-act="cancelAddress">Cancel</button>' +
+        '<button class="btn btn-brand" type="button" data-act="saveAddress">Save address</button></div></div>';
+
+    const addAddressButton = scope => wizard.addingAddress === scope ? addressForm(scope) :
+        '<button class="add-address" type="button" data-act="addAddress" data-scope="' + scope + '"><span>＋</span> Add new address</button>';
+
+    function renderStep2() {
+        const typeText = wizard.types.length ? wizard.types.join(', ') : 'Select';
+        $('step2').innerHTML = '<h4>Select session details</h4>' +
+            '<div class="field-row two"><div class="field"><label>Type of attendees</label>' +
+            '<div class="multi"><button type="button" class="multi-btn" data-act="toggleTypes"><span>' + typeText + '</span><span>⌄</span></button>' +
+            (wizard.typesOpen ? '<div class="multi-panel">' + ATTENDEE_TYPES.map(t =>
+                '<label><input type="checkbox" data-type="' + t + '"' + (wizard.types.includes(t) ? ' checked' : '') + '> ' + t + '</label>').join('') + '</div>' : '') +
+            '</div></div>' +
+            '<div class="field"><label for="attendeesInput">Number of attendees</label>' +
+            '<input id="attendeesInput" type="number" min="1" value="' + wizard.attendees + '"></div></div>' +
+            '<div class="group-label">Grade level for instruction</div><div class="chips">' +
+            GRADES.map((g, i) => {
+                const on = wizard.grades.includes(g.key);
+                return '<button type="button" class="chip' + (on ? ' on' : '') + '" data-grade="' + g.key + '" aria-pressed="' + on + '">' + g.label +
+                    ' <span class="badge"' + (on ? ' style="background:' + GRADE_COLORS[i % GRADE_COLORS.length] + '"' : '') + '>' + g.badge + '</span></button>';
+            }).join('') + '</div>' +
+            '<div class="group-label">Training location</div>' +
+            ADDRESSES.map(a => '<label class="loc"><input type="radio" name="location" value="' + a.id + '"' + (wizard.location === a.id ? ' checked' : '') + '>' +
+                '<span class="name">' + a.name + '</span><span class="tag">' + a.type + '</span><span class="addr">' + a.addr + '</span></label>').join('') +
+            addAddressButton('training');
+    }
+
+    function renderStep3() {
+        const c = wizard.contact;
+        const input = (id, label, value, type) => '<div class="field"><label for="' + id + '">' + label + '</label>' +
+            '<input id="' + id + '" type="' + (type || 'text') + '" placeholder="' + label + '" value="' + esc(value) + '"></div>';
+        const event = locationById(wizard.location);
+        const shipOptions = [{ id: EVENT_LOCATION, label: 'Event location: ' + (event ? event.name : '') }]
+            .concat(wizard.shipAddresses.map(a => ({ id: a.id, label: a.name + ' — ' + a.addr })));
+        $('step3').innerHTML = '<h4>Contact and materials</h4><div class="group-label">Site contact</div>' +
+            '<div class="field-row contact">' + input('firstName', 'First name', c.first) + input('lastName', 'Last name', c.last) +
+            input('email', 'Email', c.email, 'email') + input('phone', 'Phone', c.phone, 'tel') + '</div>' +
+            '<div class="field" style="max-width:16rem"><label for="roleSelect">Role</label><select id="roleSelect"><option value="">Select role</option>' +
+            ROLES.map(r => '<option' + (c.role === r ? ' selected' : '') + '>' + r + '</option>').join('') + '</select></div>' +
+            '<div class="group-label">Ship materials to</div>' +
+            shipOptions.map(o => '<label class="loc"><input type="radio" name="shipTo" value="' + o.id + '"' + (wizard.shipTo === o.id ? ' checked' : '') + '>' +
+                '<span>' + o.label + '</span></label>').join('') +
+            addAddressButton('ship');
+    }
+
+    // ---------- Events ----------
+    $('programSelect').addEventListener('change', e => {
+        wizard.program = e.target.value;
+        const p = programById(wizard.program);
+        if (p) { [wizard.start, wizard.end] = defaultHours(p); }
+        renderWizard();
+    });
+    $('dateInput').addEventListener('change', e => { wizard.date = e.target.value; renderWizard(); });
+    $('subjectSelect').addEventListener('change', e => { wizard.subject = e.target.value; renderWizard(); });
+    $('startSelect').addEventListener('change', e => {
+        wizard.start = e.target.value === '' ? '' : Number(e.target.value);
+        if (wizard.start === '' || wizard.end <= wizard.start) { wizard.end = ''; }
+        renderWizard();
+    });
+    $('endSelect').addEventListener('change', e => { wizard.end = e.target.value === '' ? '' : Number(e.target.value); renderWizard(); });
+
+    // Step 2 (delegated: the pane is re-rendered)
+    $('step2').addEventListener('click', e => {
+        const grade = e.target.closest('[data-grade]');
+        if (grade) {
+            const key = grade.dataset.grade;
+            wizard.grades = wizard.grades.includes(key) ? wizard.grades.filter(g => g !== key) : wizard.grades.concat(key);
+            renderWizard();
+        }
+    });
+    $('step2').addEventListener('change', e => {
+        if (e.target.dataset.type) {
+            const t = e.target.dataset.type;
+            wizard.types = ATTENDEE_TYPES.filter(x => x === t ? e.target.checked : wizard.types.includes(x));
+            renderWizard();
+        }
+        if (e.target.name === 'location') { wizard.location = e.target.value; updateChrome(); }
+    });
+    $('step2').addEventListener('input', e => {
+        if (e.target.id === 'attendeesInput') { wizard.attendees = e.target.value; updateChrome(); }
+    });
+
+    // Step 3
+    $('step3').addEventListener('input', e => {
+        const fields = { firstName: 'first', lastName: 'last', email: 'email', phone: 'phone' };
+        if (fields[e.target.id]) { wizard.contact[fields[e.target.id]] = e.target.value; updateChrome(); }
+    });
+    $('step3').addEventListener('change', e => {
+        if (e.target.id === 'roleSelect') { wizard.contact.role = e.target.value; updateChrome(); }
+        if (e.target.name === 'shipTo') { wizard.shipTo = e.target.value; updateChrome(); }
+    });
+
+    // Shared by steps 2 and 3: open/save/cancel the inline address form, open the attendee dropdown
+    $('modalOverlay').addEventListener('click', e => {
+        const act = e.target.closest('[data-act]');
+        if (!act) {
+            if (wizard.typesOpen && !e.target.closest('.multi')) { wizard.typesOpen = false; renderWizard(); }
+            return;
+        }
+        const type = act.dataset.act;
+        if (type === 'toggleTypes') { wizard.typesOpen = !wizard.typesOpen; }
+        if (type === 'addAddress') { wizard.addingAddress = act.dataset.scope; }
+        if (type === 'cancelAddress') { wizard.addingAddress = null; }
+        if (type === 'saveAddress') {
+            const name = $('addrName').value.trim() || 'New address';
+            const parts = [$('addrStreet').value.trim(), $('addrCity').value.trim(), ($('addrState').value.trim() + ' ' + $('addrZip').value.trim()).trim()].filter(Boolean);
+            const entry = { id: 'n' + Date.now(), name, type: 'Other', addr: parts.join(', ') + ' United States' };
+            if (wizard.addingAddress === 'training') { ADDRESSES.push(entry); wizard.location = entry.id; }
+            else { wizard.shipAddresses.push(entry); wizard.shipTo = entry.id; }
+            wizard.addingAddress = null;
+        }
+        renderWizard();
+    });
+
+    $('nextBtn').addEventListener('click', () => {
+        if (wizard.step === 3) { completeWizard(); return; }
+        wizard.step++;
+        renderWizard();
+    });
+    $('backBtn').addEventListener('click', () => { wizard.step--; renderWizard(); });
+    $('modalClose').addEventListener('click', closeWizard);
+    $('modalOverlay').addEventListener('mousedown', e => { if (e.target === $('modalOverlay')) { closeWizard(); } });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modalOverlay').hidden) { closeWizard(); } });
+
+    $('scheduleBtn').addEventListener('click', () => openWizard(''));
+    $('toScheduleList').addEventListener('click', e => {
+        const btn = e.target.closest('[data-action]');
+        if (btn) { openWizard(btn.dataset.program, btn.dataset.date); }
+    });
+
+    renderSummary();
+    render();
+</script>
+</body>
+</html>

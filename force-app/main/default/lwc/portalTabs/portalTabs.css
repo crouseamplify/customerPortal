@@ -1,0 +1,114 @@
+/* Measurements from the PD Scheduling prototype (PdSchedulingPage tabList / tab / tabCount). */
+:host {
+    display: block;
+}
+
+.tab-list {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 13px;
+    margin-bottom: 26px;
+}
+
+/* Gray track under all tabs */
+.tab-list::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 4px;
+    border-radius: 0.4em;
+    background: rgba(0, 0, 0, 0.05);
+}
+
+.tab {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6.5px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    font-size: 1em;
+    font-weight: 500;
+    color: var(--portal-grey-05, #20242f);
+    cursor: pointer;
+}
+
+.tab:focus {
+    outline: none;
+}
+
+.tab:focus-visible {
+    outline: 2px solid var(--portal-focus-ring, #ce86b1);
+    outline-offset: 2px;
+}
+
+.tab__content {
+    display: inline-flex;
+    align-items: center;
+    gap: 6.5px;
+    padding: 0 13px;
+    line-height: 26px;
+}
+
+.tab__label {
+    white-space: nowrap;
+}
+
+.tab__count {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border: 1px solid var(--portal-grey-03, #bdbdbd);
+    border-radius: 999px;
+    background: #fff;
+    font-size: 0.85em;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--portal-grey-04, #4c5970);
+}
+
+.tab__underscore {
+    position: relative;
+    z-index: 1;
+    display: block;
+    height: 4px;
+    border-radius: 0.4em;
+    background: transparent;
+    transition: background-color 0.15s ease-out;
+}
+
+.tab:hover .tab__underscore {
+    background: rgba(0, 0, 0, 0.12);
+}
+
+.tab_active .tab__underscore,
+.tab_active:hover .tab__underscore {
+    background: var(--portal-brand, #9c0d63);
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tab__underscore {
+        transition: none;
+    }
+}

@@ -1,0 +1,29 @@
+<template>
+    <fieldset class={groupClass}>
+        <legend class={legendClass}>
+            <abbr lwc:if={required} class="slds-required" title="required">*</abbr>{label}
+        </legend>
+        <div class="options">
+            <template for:each={items} for:item="item">
+                <div key={item.value} class="option">
+                    <label class="radio">
+                        <input
+                            type="radio"
+                            name={groupName}
+                            value={item.value}
+                            checked={item.checked}
+                            aria-invalid={ariaInvalid}
+                            onchange={handleChange}
+                        />
+                        <span class="radio__faux" aria-hidden="true"></span>
+                        <span class="radio__text">
+                            <span class="radio__label">{item.label}</span>
+                            <span lwc:if={item.description} class="radio__description">{item.description}</span>
+                        </span>
+                    </label>
+                </div>
+            </template>
+        </div>
+        <div lwc:if={showError} class="question__error" role="alert">{errorMessage}</div>
+    </fieldset>
+</template>

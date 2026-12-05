@@ -1,0 +1,72 @@
+@import 'c/portalStyles';
+
+/* Same layout as the shipping Add page: Addrexx on the left, Verification panel on the right. */
+:host {
+    container-type: inline-size;
+}
+
+.address-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.address-aside {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.address-aside .alert {
+    margin: 0;
+}
+
+.status {
+    padding: 1rem;
+    border: 1px solid var(--portal-border);
+    border-radius: var(--portal-radius);
+    background: var(--portal-surface-alt);
+}
+
+.status__label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.status__state {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin: 0.4rem 0 0.6rem;
+    font-weight: 600;
+}
+
+.status__dot {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    background: var(--dxp-g-neutral-2, #b2aeaa);
+}
+
+.status_ok .status__state {
+    color: var(--portal-success);
+}
+
+.status_ok .status__dot {
+    background: var(--portal-success);
+}
+
+.status__detail {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    white-space: pre-line;
+}
+
+@container (max-width: 560px) {
+    .address-columns {
+        grid-template-columns: 1fr;
+    }
+}

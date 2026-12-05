@@ -1,0 +1,22 @@
+<template>
+    <fieldset class={groupClass}>
+        <legend class="question__label">
+            <abbr lwc:if={required} class="slds-required" title="required">*</abbr>{label}
+        </legend>
+        <div class="chips">
+            <template for:each={chips} for:item="chip">
+                <label key={chip.value} class={chip.className}>
+                    <input
+                        class="visually-hidden"
+                        type="checkbox"
+                        value={chip.value}
+                        checked={chip.checked}
+                        aria-invalid={ariaInvalid}
+                        onchange={handleToggle}
+                    />{chip.label}
+                </label>
+            </template>
+        </div>
+        <div lwc:if={showError} class="question__error" role="alert">{errorMessage}</div>
+    </fieldset>
+</template>

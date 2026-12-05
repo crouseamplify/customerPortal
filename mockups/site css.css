@@ -1,0 +1,469 @@
+<title>Amplify Customer Portal</title>< !-- branding stylesheets --><link rel="stylesheet" href="{ basePath }/assets/styles/salesforce-lightning-design-system.min.css?{ versionKey }" /><link rel="stylesheet" href="{ basePath }/assets/styles/dxp-site-spacing-styling-hooks.min.css?{ versionKey }" /><link rel="stylesheet" href="{ basePath }/assets/styles/dxp-styling-hooks.min.css?{ versionKey }" /><link rel="stylesheet" href="{ basePath }/assets/styles/dxp-slds-extensions.min.css?{ versionKey }" />< !-- branding stylesheets--><link rel="stylesheet" href="{ styles/styles.css }" /><link rel="stylesheet" href="{ styles/print.css }" media="print" />< !-- custom style--><style>
+/* ========================================
+   FONT DECLARATIONS
+   ======================================== */
+
+/* Amplify Font Family */
+@font-face {
+    font-family: 'Amplify';
+    font-style: normal;
+    font-weight: 200;
+    src: url('{ basePath }/sfsites/c/resource/PortalFonts/Amplify-LightWEB.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Amplify';
+    font-style: italic;
+    font-weight: 200;
+    src: url('{ basePath }/sfsites/c/resource/PortalFonts/Amplify-LightItalicWEB.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Amplify';
+    font-style: normal;
+    font-weight: 400;
+    src: url('{ basePath }/sfsites/c/resource/PortalFonts/Amplify-RegularWEB.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Amplify';
+    font-style: italic;
+    font-weight: 400;
+    src: url('{ basePath }/sfsites/c/resource/PortalFonts/Amplify-RegularItalicWEB.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Amplify';
+    font-style: normal;
+    font-weight: 500;
+    src: url('{ basePath }/sfsites/c/resource/PortalFonts/Amplify-MediumWEB.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Amplify';
+    font-style: italic;
+    font-weight: 500;
+    src: url('{ basePath }/sfsites/c/resource/PortalFonts/Amplify-MediumItalicWEB.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Amplify';
+    font-style: normal;
+    font-weight: 700;
+    src: url('{ basePath }/sfsites/c/resource/PortalFonts/Amplify-BoldWEB.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Amplify';
+    font-style: italic;
+    font-weight: 700;
+    src: url('{ basePath }/sfsites/c/resource/PortalFonts/Amplify-BoldItalicWEB.woff') format('woff');
+}
+
+/* Benton Sans Font Family */
+@font-face {
+    font-family: 'Benton Sans';
+    font-style: normal;
+    font-weight: 200;
+    src: url('{ basePath }/sfsites/c/resource/PortalFonts/benton-sans-light.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Benton Sans';
+    font-style: italic;
+    font-weight: 200;
+    src: url('{ basePath }/sfsites/c/resource/PortalFonts/benton-sans-light-italic.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Benton Sans';
+    font-style: normal;
+    font-weight: 400;
+    src: url('{ basePath }/sfsites/c/resource/PortalFonts/benton-sans-regular.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Benton Sans';
+    font-style: italic;
+    font-weight: 400;
+    src: url('{ basePath }/sfsites/c/resource/PortalFonts/benton-sans-regular-italic.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Benton Sans';
+    font-style: normal;
+    font-weight: 500;
+    src: url('{ basePath }/sfsites/c/resource/PortalFonts/benton-sans-medium.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Benton Sans';
+    font-style: italic;
+    font-weight: 500;
+    src: url('{ basePath }/sfsites/c/resource/PortalFonts/benton-sans-medium-italic.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Benton Sans';
+    font-style: normal;
+    font-weight: 700;
+    src: url('{ basePath }/sfsites/c/resource/PortalFonts/benton-sans-bold.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Benton Sans';
+    font-style: italic;
+    font-weight: 700;
+    src: url('{ basePath }/sfsites/c/resource/PortalFonts/benton-sans-bold-italic.woff') format('woff');
+}
+
+/* ========================================
+   HEADER STYLE
+   ======================================== */
+.sticky-header {
+    border-bottom: 1px solid #c9c9c9;
+}
+
+/* ========================================
+   SEARCH COMPONENTS
+   ======================================== */
+
+/* Search bar styling - help-search is a custom style applied to search components */
+.help-search .input-container,
+.help-search .input-search-button {
+    height: 3rem !important;
+}
+
+.help-search .input-search-button {
+    width: 4rem;
+}
+
+/* Search filters - Control which filters show in Search results */
+/* Comment out a line for the filter to appear. Most filters are hidden. */
+lightning-combobox:has(button[aria-label="Language"]),
+lightning-combobox:has(button[aria-label="Publication Status"]),
+lightning-combobox:has(button[aria-label="Products"]),
+lightning-combobox:has(button[aria-label="Audience"]),
+lightning-combobox:has(button[aria-label="Issues"]),
+search_filters-filter-input:has(button[aria-label="Language"]),
+search_filters-combobox:has(button[aria-label="Language"]),
+search_filters-combobox:has(button[aria-label="Publication Status"]),
+search_filters-combobox:has(button[aria-label="Validation Status"]),
+search_filters-combobox:has(button[aria-label="Article Record Type: Name"]) {
+    display: none !important;
+}
+
+/* Hide search filters entirely */
+.search-results-container .object-navigation-container {
+    display: none;
+}
+
+.scoped-results-container {
+    padding-left: 0 !important;
+}
+
+/* Adjust search title size */
+.search-header .title-field {
+    font-size: 1.125rem !important;
+}
+
+/* ========================================
+   HEADER & NAVIGATION
+   ======================================== */
+
+.top-nav-border {
+    border-bottom: 1px solid;
+}
+
+.alertbar {
+    margin: -1rem;
+}
+
+/* ========================================
+   HERO SECTION
+   ======================================== */
+
+.hero-text p {
+    font-size: 1.25rem;
+}
+
+/* ========================================
+   FOOTER
+   ======================================== */
+
+/* Fix site background color when padding is added to header or footer */
+.community_byo-scoped-header-and-footer__footer-content {
+    background-color: white !important;
+}
+
+.footer p {
+    font-size: .75rem;
+}
+
+.footer .footer-links {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    list-style: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    font-size: .75rem;
+}
+
+.footer .footer-links li {
+    display: block !important;
+    margin: 0 8px !important;
+    padding: 0 8px !important;
+    white-space: nowrap !important;
+}
+
+.footer .footer-links li:first-child {
+    margin-left: 0 !important;
+    padding-left: 0 !important;
+}
+
+.footer .footer-links li.border_left {
+    border-left: 1px solid #ccc !important;
+    padding-left: 22px !important;
+}
+
+.footer .footer-links li a {
+    text-decoration: none !important;
+    color: var(--dxp-s-body-text-color) !important;
+    font-weight: bold !important;
+}
+
+.footer .footer-links li a:hover {
+    color: var(--dxp-s-link-text-color) !important;
+    text-decoration: underline !important;
+}
+
+/* ========================================
+   HELP CENTER / KNOWLEDGE BASE
+   ======================================== */
+
+/* Help Center page headings */
+h1.help-link-h {
+    font-size: 1.375rem;
+    font-family: 'Benton Sans';
+}
+
+/* Help Center links */
+.help-link {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    text-decoration: none !important;
+    padding: 8px 0;
+    color: var(--dxp-s-body-text-color) !important;
+}
+
+.help-link p {
+    margin: 0;
+    color: inherit;
+}
+
+.help-link:hover {
+    color: var(--dxp-s-link-text-color) !important;
+    text-decoration: underline !important;
+}
+
+/* External link icon */
+.help-center-ext {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    background-repeat: no-repeat;
+    background-size: contain;
+    background-image: url("data:image/svg+xml,%3csvg width='16' height='16' viewBox='0 0 15 15' fill='none' xmlns='http://www.w3.org/2000/svg'%3e%3cpath fill-rule='evenodd' clip-rule='evenodd' d='M3 2C2.44772 2 2 2.44772 2 3V12C2 12.5523 2.44772 13 3 13H12C12.5523 13 13 12.5523 13 12V8.5C13 8.22386 12.7761 8 12.5 8C12.2239 8 12 8.22386 12 8.5V12H3V3L6.5 3C6.77614 3 7 2.77614 7 2.5C7 2.22386 6.77614 2 6.5 2H3ZM12.8536 2.14645C12.9015 2.19439 12.9377 2.24964 12.9621 2.30861C12.9861 2.36669 12.9996 2.4303 13 2.497L13 2.5V2.50049V5.5C13 5.77614 12.7761 6 12.5 6C12.2239 6 12 5.77614 12 5.5V3.70711L6.85355 8.85355C6.65829 9.04882 6.34171 9.04882 6.14645 8.85355C5.95118 8.65829 5.95118 8.34171 6.14645 8.14645L11.2929 3H9.5C9.22386 3 9 2.77614 9 2.5C9 2.22386 9.22386 2 9.5 2H12.4999H12.5C12.5678 2 12.6324 2.01349 12.6914 2.03794C12.7504 2.06234 12.8056 2.09851 12.8536 2.14645Z' fill='%23767676'/%3e%3c/svg%3e");
+    flex-shrink: 0;
+}
+
+.help-link:hover .help-center-ext {
+    background-image: url("data:image/svg+xml,%3csvg width='16' height='16' viewBox='0 0 15 15' fill='none' xmlns='http://www.w3.org/2000/svg'%3e%3cpath fill-rule='evenodd' clip-rule='evenodd' d='M3 2C2.44772 2 2 2.44772 2 3V12C2 12.5523 2.44772 13 3 13H12C12.5523 13 13 12.5523 13 12V8.5C13 8.22386 12.7761 8 12.5 8C12.2239 8 12 8.22386 12 8.5V12H3V3L6.5 3C6.77614 3 7 2.77614 7 2.5C7 2.22386 6.77614 2 6.5 2H3ZM12.8536 2.14645C12.9015 2.19439 12.9377 2.24964 12.9621 2.30861C12.9861 2.36669 12.9996 2.4303 13 2.497L13 2.5V2.50049V5.5C13 5.77614 12.7761 6 12.5 6C12.2239 6 12 5.77614 12 5.5V3.70711L6.85355 8.85355C6.65829 9.04882 6.34171 9.04882 6.14645 8.85355C5.95118 8.65829 5.95118 8.34171 6.14645 8.14645L11.2929 3H9.5C9.22386 3 9 2.77614 9 2.5C9 2.22386 9.22386 2 9.5 2H12.4999H12.5C12.5678 2 12.6324 2.01349 12.6914 2.03794C12.7504 2.06234 12.8056 2.09851 12.8536 2.14645Z' fill='rgb(1, 105, 228)'/%3e%3c/svg%3e");
+}
+
+/* Arrow icon for internal links */
+.arrow {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    background-repeat: no-repeat;
+    background-size: contain;
+    margin-left: 5px;
+    background-image: url ("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' height='16' width='16' viewBox='0 0 520 520' fill='rgb(1, 105, 228)'%3e%3cpath d='m179 44 207 205c6 6 6 16 0 22L179 476c-6 6-16 6-22 0l-22-22c-6-6-6-16 0-22l163-161c6-6 6-16 0-22L136 88c-6-6-6-16 0-22l22-22c6-5 15-5 21 0z'/%3e%3c/svg%3e") !important;
+}
+
+.help-link:hover .arrow {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' height='16' width='16' viewBox='0 0 520 520' fill='rgb(1, 105, 228)'%3e%3cpath d='m179 44 207 205c6 6 6 16 0 22L179 476c-6 6-16 6-22 0l-22-22c-6-6-6-16 0-22l163-161c6-6 6-16 0-22L136 88c-6-6-6-16 0-22l22-22c6-5 15-5 21 0z'/%3e%3c/svg%3e");
+}
+
+/* Tile button arrows */
+.tile-button .slds-button.slds-button_outline-brand::after {
+    content: "";
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    margin-left: 10px;
+    background-image: url('data:image/svg+xml;utf8,<svg viewBox="0 0 520 520" xmlns="http://www.w3.org/2000/svg"><path d="M34 290h332c9 0 13 11 7 17l-96 96c-6 6-6 15 0 21l22 22c6 6 15 6 21 0l175-176c6-6 6-15 0-21L320 74c-6-6-15-6-21 0l-21 21c-6 6-6 15 0 21l96 96c6 7 2 18-7 18H35c-8 0-15 6-15 14v30c0 8 6 16 14 16z" fill="rgb(32, 46, 47)"/></svg>') !important;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+    vertical-align: middle;
+}
+
+/* ========================================
+   FLOWS & FORMS
+   ======================================== */
+
+/* Fix alignment for checkbox labels in screen flows */
+.flow-fix .flowruntime-input:has(input[type="checkbox"]) .flowruntime-input-label,
+.flowruntime-input:has(input[type="checkbox"]) .flowruntime-input-label {
+    margin-top: -.75rem;
+}
+
+/* Remove border above flow navigation buttons */
+.flow-fix .slds-card__footer.navigationBar,
+flowruntime-navigation-bar.slds-card__footer.navigationBar {
+    border-top: none;
+    padding-top: 2rem;
+}
+
+c-fsc_flow-button-bar .slds-clearfix {
+    padding-top: 2rem;
+}
+
+flowruntime-screen-field {
+    padding-bottom: 7px;
+}
+
+/* Remove border around flows */
+.flow-fix .slds-card {
+    border: none;
+    box-shadow: none;
+}
+
+/* Hide required asterisk on data tables */
+.flow-fix c-datatable abbr.slds-required[title="required"],
+c-datatable abbr.slds-required[title="required"] {
+    display: none;
+}
+
+/* Hide required asterisk on flow navbar buttons */
+.slds-text-color_error.slds-p-horizontal_xxx-small {
+    display: none;
+}
+
+/* Add missing padding to listbox */
+[role="combobox"][aria-haspopup="listbox"].slds-combobox__input-value {
+    padding-left: 12px;
+}
+
+/* ========================================
+   DATA TABLES & RELATED LISTS
+   ======================================== */
+
+/* Hide email icon in data tables */
+lightning-datatable lightning-formatted-email .slds-icon[data-key="email"],
+c-ers_custom-lightning-datatable lightning-formatted-email .slds-icon[data-key="email"] {
+    display: none;
+}
+
+/* Disable phone and email links in data tables */
+lightning-datatable lightning-formatted-phone a,
+lightning-datatable lightning-formatted-email a,
+c-ers_custom-lightning-datatable lightning-formatted-phone a,
+c-ers_custom-lightning-datatable lightning-formatted-email a {
+    pointer-events: none !important;
+    text-decoration: none !important;
+    color: inherit !important;
+    cursor: default !important;
+}
+
+/* Remove spacing from hidden email icon container */
+c-ers_custom-lightning-datatable lightning-formatted-email lightning-primitive-icon {
+    display: none;
+}
+
+/* Remove color override from data table column headers */
+.slds-th__action.slds-text-link_reset,
+.slds-button__icon {
+    color: var(--dxp-s-body-text-color) !important;
+}
+
+/* Reduce font size in custom related lists */
+.rl-font-fix tbody,
+.rl-font-fix .slds-th__action.slds-text-link_reset.slds-is-sorted_asc {
+    font-size: .875rem;
+}
+
+/* Rounded corners for custom icons in related lists */
+.eciconWrapper .svgWrapper.svgAlignLeft.svgAlignRight {
+    border-radius: .25rem;
+}
+
+/* ========================================
+   RECORD DETAILS
+   ======================================== */
+
+/* Record banner font size */
+.highlights h4,
+.highlights p {
+    font-size: .875rem;
+}
+
+.right-align {
+    justify-self: end;
+}
+
+.card-gap {
+    margin: 1rem;
+}
+
+.card-gap-2 {
+    margin: 0 5rem;
+}
+
+/* ========================================
+   MODAL OVERLAY FIX
+    Constrain the height and add a white
+    background to the close button
+   ======================================== */
+.slds-modal.fix-slds-modal .slds-modal__container {
+    max-height: 90vh !important;
+}
+
+.slds-modal.fix-slds-modal .slds-modal__content {
+    max-height: 90vh !important;
+    overflow-y: auto !important;
+    padding-bottom: 1rem;
+}
+
+.slds-modal.fix-slds-modal.slds-modal_medium.slds-fade-in-open {}
+
+.slds-modal.fix-slds-modal {
+    align-items: flex-start !important;
+    padding-top: 8rem !important;
+}
+
+.slds-modal.fix-slds-modal .slds-modal__container {
+    max-height: calc(100vh - 0) !important;
+}
+
+.slds-modal.fix-slds-modal .slds-modal__content {
+    max-height: calc(90vh - 8rem) !important;
+    overflow: auto !important;
+}
+
+.slds-button.slds-button_icon.slds-modal__close {
+    background: white;
+}
+
+/* Hides Summary label from search results */
+.scoped-results-container dt.text-field-label {
+    display: none !important;
+}
+
+</style>

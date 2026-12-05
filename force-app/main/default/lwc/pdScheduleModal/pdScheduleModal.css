@@ -1,0 +1,297 @@
+@import 'c/portalStyles';
+
+/* Values from the onboarding wizard prototype (OnboardingModal / Modal / btn-oval), widened for more fields. */
+:host {
+    /* The modal renders outside the page, so it brings the portal tokens with it; it sizes to the
+       dialog rather than acting as a query container. */
+    container-type: normal;
+
+    /* White body and a gray footer band with no rule above it. Both default to the theme's
+       --dxp-g-root (the gray page color); lightning-modal-body/-footer read these SLDS hooks. */
+    --slds-c-modal-content-color-background: #fff;
+    --slds-c-modal-footer-color-background: var(--portal-grey-01);
+    --slds-c-modal-sizing-border: 0;
+}
+
+.hours-picker {
+    display: block;
+    max-width: 26rem;
+}
+
+.wizard {
+    /* Hides the sideways slide of the screens without making a scroll box (keeps the sticky top). */
+    overflow-x: clip;
+    padding: 8px 8px 0;
+    color: var(--portal-grey-05);
+}
+
+/* Top row: step tracker and our close button, kept in view while the body scrolls */
+.wizard__top {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 0 0 20px;
+    background: #fff;
+}
+
+.wizard__top .modal-close {
+    margin: -4px -4px 0 auto;
+}
+
+/* Step tracker */
+.tracker {
+    flex: 1 1 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tracker__item {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+}
+
+.tracker__connector {
+    flex: none;
+    width: 24px;
+    height: 2px;
+    margin: 0 8px;
+    border-radius: 1px;
+    background: var(--portal-grey-03);
+}
+
+.step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.step__number {
+    display: inline-flex;
+    flex-shrink: 0;
+    justify-content: center;
+    align-items: center;
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    border: 2px solid var(--portal-grey-03);
+    border-radius: 50%;
+    background: #fff;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--portal-text-secondary);
+}
+
+.step__label {
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--portal-text-secondary);
+}
+
+.step_active .step__number {
+    border-color: var(--portal-grey-05);
+    background: var(--portal-grey-05);
+    color: #fff;
+}
+
+.step_active .step__label {
+    color: var(--portal-grey-05);
+}
+
+/* Screens: the new-address screen slides in from the right and the step slides back from the left,
+   so it reads as a sub-screen of the current step rather than a new page. */
+.screen_from-right {
+    animation: screen-from-right 0.22s ease-out;
+}
+
+.screen_from-left {
+    animation: screen-from-left 0.22s ease-out;
+}
+
+@keyframes screen-from-right {
+    from { opacity: 0; transform: translateX(32px); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes screen-from-left {
+    from { opacity: 0; transform: translateX(-32px); }
+    to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .screen_from-right,
+    .screen_from-left {
+        animation: none;
+    }
+}
+
+/* Breadcrumb on the new-address screen: "Session details / Add a training site" */
+.crumbs ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 6px;
+    margin: 0 0 4px;
+    padding: 0;
+    list-style: none;
+    font-size: 0.875em;
+    color: var(--portal-text-secondary);
+}
+
+.crumbs li + li::before {
+    content: '/';
+    margin-right: 6px;
+    color: var(--portal-grey-03);
+}
+
+/* Headings */
+.session-name {
+    margin: 0 0 4px;
+    font-size: 0.875em;
+    color: var(--portal-text-secondary);
+}
+
+.step-title {
+    margin: 0 0 12px;
+    font-family: var(--dxp-s-text-heading-extra-large-font-family, inherit);
+    font-size: 1.953em;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--portal-grey-05);
+}
+
+.step-intro {
+    margin: 0 0 20px;
+}
+
+.section-heading {
+    margin: 8px 0 10px;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+/* Questions */
+.question {
+    display: block;
+    margin: 0 0 20px;
+    padding: 0;
+    border: 0;
+}
+
+.question__label {
+    display: block;
+    margin-bottom: 0.35rem;
+    padding: 0;
+    font-size: var(--dxp-s-form-element-label-font-size, 0.8125rem);
+    color: var(--dxp-s-form-element-label-color, inherit);
+}
+
+.hint {
+    margin: 0 0 0.5rem;
+    font-size: 0.875em;
+    color: var(--portal-text-secondary);
+}
+
+.grid {
+    display: grid;
+    gap: 12px 16px;
+    align-items: start;
+}
+
+.grid_2 {
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+
+.grid_3 {
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+}
+
+.attendee-count {
+    max-width: 12rem;
+}
+
+.alert {
+    margin: 0 0 8px;
+}
+
+/* Footer actions: Back on the left, primary on the right */
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 8px;
+}
+
+.actions > :last-child {
+    margin-left: auto;
+}
+
+.btn {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    height: 2.5em;
+    padding: 0 1.5em;
+    border: 1px solid transparent;
+    border-radius: 1.25em;
+    background: transparent;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.6;
+    color: var(--portal-grey-05);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.2s linear, background-color 0.2s linear, border-color 0.2s linear;
+}
+
+.btn_ghost:hover {
+    background: rgba(0, 0, 0, 0.05);
+}
+
+.btn_ghost:active {
+    background: rgba(0, 0, 0, 0.1);
+}
+
+.btn_primary {
+    background: var(--portal-berry);
+    color: #fff;
+}
+
+.btn_primary:hover {
+    background: var(--portal-berry-dark);
+}
+
+.btn_primary:active {
+    background: #2f041e;
+}
+
+.btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.btn:focus {
+    outline: none;
+}
+
+.btn:focus-visible {
+    box-shadow: 0 0 0 0.125em #fff, 0 0 0 0.3125em var(--portal-brand);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btn {
+        transition: none;
+    }
+}

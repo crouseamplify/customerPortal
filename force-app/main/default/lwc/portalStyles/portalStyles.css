@@ -1,0 +1,161 @@
+/* Shared styles for every customer portal LWC. Import with: @import 'c/portalStyles';
+   Fonts and colors come from the site's --dxp hooks (Theme panel); fallbacks match the Staging theme.
+   Custom properties set on :host inherit into child components. */
+:host {
+    /* Berry brand override from the style-reference screenshots, until the site Theme panel uses it.
+       The site defines its button and link hooks from the blue brand at the page root, so those are
+       set here too. */
+    --portal-berry: #9c0d63;
+    --portal-berry-dark: #5e083b;
+    --dxp-g-brand: var(--portal-berry);
+    --dxp-g-brand-1: var(--portal-berry-dark);
+    --dxp-s-button-color: var(--portal-berry);
+    --dxp-s-button-border-color: var(--portal-berry);
+    --dxp-s-button-color-hover: var(--portal-berry-dark);
+    --dxp-s-button-border-color-hover: var(--portal-berry-dark);
+    --dxp-s-button-color-focus: var(--portal-berry-dark);
+    --dxp-s-button-border-color-focus: var(--portal-berry);
+    --dxp-s-link-text-color: var(--portal-berry);
+    --dxp-s-link-text-color-hover: var(--portal-berry-dark);
+    --slds-c-button-brand-color-background: var(--portal-berry);
+    --slds-c-button-brand-color-border: var(--portal-berry);
+    --slds-c-button-brand-color-background-hover: var(--portal-berry-dark);
+    --slds-c-button-brand-color-border-hover: var(--portal-berry-dark);
+    /* Turn off the SLDS 2 hover glow and click ripple: the glow is tinted with the site's blue. */
+    --slds-kx-button-gradient-size: 0px;
+    --slds-kx-button-ripple-size: 0px;
+
+    --portal-brand: var(--dxp-g-brand, #0169e4);
+    --portal-text: var(--dxp-g-root-contrast, #20242f);
+    --portal-muted: var(--dxp-g-neutral-3, #76716b);
+    --portal-border: var(--dxp-g-neutral-1, #d9d7d5);
+    --portal-surface-alt: var(--dxp-g-neutral, #ecebea);
+    --portal-success: var(--dxp-g-success-2, #237747);
+    --portal-destructive: var(--dxp-g-destructive, #c23934);
+    --portal-warn: #a14900;
+    --portal-radius: 6px;
+
+    /* Amplify design-system palette, from the PD Scheduling prototype (product design colors). */
+    --portal-grey-01: #f6f6f6;
+    --portal-grey-03: #bdbdbd;
+    --portal-grey-04: #4c5970;
+    --portal-grey-05: #20242f;
+    --portal-text-secondary: #444c63;
+    --portal-alert-lightest: #fbf6e6;
+    --portal-success-lightest: #e6f3f0;
+    --portal-success-dark: #005040;
+    --portal-focus-ring: #ce86b1;
+    --portal-shadow-basic: 0 0 1px 1px #0000000d, 0 1px 3px #00000012, 0 1px 2px #0000001f;
+
+    display: block;
+    container-type: inline-size;
+    color: var(--portal-text);
+}
+
+/* Page title = Theme panel Heading 1 */
+.page-title {
+    margin: 0 0 0.25rem;
+    font-family: var(--dxp-s-text-heading-extra-large-font-family, inherit);
+    font-size: var(--dxp-s-text-heading-extra-large-font-size, 1.75rem);
+    font-weight: var(--dxp-s-text-heading-extra-large-font-weight, 400);
+    font-style: var(--dxp-s-text-heading-extra-large-font-style, normal);
+    line-height: var(--dxp-s-text-heading-extra-large-line-height, 1.25);
+    letter-spacing: var(--dxp-s-text-heading-extra-large-letter-spacing, normal);
+    text-transform: var(--dxp-s-text-heading-extra-large-text-transform, none);
+    color: var(--dxp-s-text-heading-extra-large-color, var(--portal-text));
+}
+
+/* Section headings = Theme panel Heading 4 */
+.section-title {
+    margin: 0;
+    font-family: var(--dxp-s-text-heading-small-font-family, inherit);
+    font-size: var(--dxp-s-text-heading-small-font-size, 1rem);
+    font-weight: var(--dxp-s-text-heading-small-font-weight, 700);
+    line-height: var(--dxp-s-text-heading-small-line-height, 1.3);
+    letter-spacing: var(--dxp-s-text-heading-small-letter-spacing, normal);
+    text-transform: var(--dxp-s-text-heading-small-text-transform, none);
+    color: var(--dxp-s-text-heading-small-color, var(--portal-text));
+}
+
+.link-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--dxp-s-link-text-color, var(--portal-brand));
+    text-decoration: var(--dxp-s-link-text-decoration, none);
+    cursor: pointer;
+}
+
+.link-button:hover {
+    color: var(--dxp-s-link-text-color-hover, var(--portal-brand));
+    text-decoration: underline;
+}
+
+/* Alerts */
+.alert {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    margin: 0.75rem 0 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--portal-radius);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+}
+
+.alert strong {
+    display: block;
+    margin-bottom: 2px;
+}
+
+.alert_info {
+    background: color-mix(in srgb, var(--portal-brand) 8%, var(--dxp-g-root, #fff));
+    border: 1px solid color-mix(in srgb, var(--portal-brand) 25%, var(--dxp-g-root, #fff));
+}
+
+.alert_warn {
+    background: color-mix(in srgb, var(--dxp-g-warning, #ffb75d) 18%, var(--dxp-g-root, #fff));
+    border: 1px solid color-mix(in srgb, var(--dxp-g-warning, #ffb75d) 60%, var(--dxp-g-root, #fff));
+}
+
+.alert_success {
+    background: color-mix(in srgb, var(--dxp-g-success, #4bca81) 14%, var(--dxp-g-root, #fff));
+    border: 1px solid color-mix(in srgb, var(--dxp-g-success, #4bca81) 45%, var(--dxp-g-root, #fff));
+}
+
+.alert_error {
+    background: color-mix(in srgb, var(--portal-destructive) 8%, var(--dxp-g-root, #fff));
+    border: 1px solid color-mix(in srgb, var(--portal-destructive) 35%, var(--dxp-g-root, #fff));
+}
+
+.alert_info lightning-icon { --slds-c-icon-color-foreground-default: var(--portal-brand); }
+.alert_warn lightning-icon { --slds-c-icon-color-foreground-default: var(--portal-warn); }
+.alert_success lightning-icon { --slds-c-icon-color-foreground-default: var(--portal-success); }
+.alert_error lightning-icon { --slds-c-icon-color-foreground-default: var(--portal-destructive); }
+
+/* Close button for portal modals (LightningModal). It replaces the built-in X, which the site's
+   head markup hides for any modal marked data-portal-modal. */
+.modal-close {
+    display: inline-flex;
+    flex-shrink: 0;
+    justify-content: center;
+    align-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--portal-grey-05);
+    cursor: pointer;
+}
+
+.modal-close:hover {
+    background: var(--portal-grey-01);
+}
+
+.modal-close:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--portal-focus-ring);
+}

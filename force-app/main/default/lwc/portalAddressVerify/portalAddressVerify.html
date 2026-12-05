@@ -1,0 +1,16 @@
+<template>
+    <div class="address-columns">
+        <c-generic-addrexx lwc:ref="address" label="" page-name={pageName}></c-generic-addrexx>
+        <div class="address-aside">
+            <div class={statusClass} aria-live="polite">
+                <div class="status__label">Verification</div>
+                <div class="status__state"><span class="status__dot"></span>{statusText}</div>
+                <p class="status__detail">{statusDetail}</p>
+            </div>
+            <div lwc:if={notice} class="alert alert_info">
+                <lightning-icon icon-name="utility:info" size="x-small" alternative-text=""></lightning-icon>
+                <div>{notice}</div>
+            </div>
+        </div>
+    </div>
+</template>

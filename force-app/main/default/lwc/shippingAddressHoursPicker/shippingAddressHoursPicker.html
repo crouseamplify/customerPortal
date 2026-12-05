@@ -6,7 +6,7 @@
         <div class="hours__row">
             <lightning-combobox
                 class="hours__field"
-                label="From"
+                label={fromLabel}
                 placeholder="Select"
                 options={fromOptions}
                 value={fromValue}
@@ -15,8 +15,8 @@
             ></lightning-combobox>
             <span class="hours__dash" aria-hidden="true">–</span>
             <lightning-combobox
-                class="hours__field"
-                label="To"
+                class="hours__field hours__to"
+                label={toLabel}
                 placeholder="Select"
                 options={toOptions}
                 value={toValue}

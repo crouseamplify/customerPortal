@@ -1,0 +1,16 @@
+<template>
+    <div class="picker">
+        <c-portal-radio-list
+            lwc:ref="list"
+            label={label}
+            options={addressOptions}
+            value={value}
+            required={required}
+            onchange={handleSelect}
+        ></c-portal-radio-list>
+        <button type="button" class="add-link" onclick={handleAddRequest}>
+            <lightning-icon icon-name="utility:add" size="xx-small" alternative-text=""></lightning-icon>
+            Add a new address
+        </button>
+    </div>
+</template>

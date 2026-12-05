@@ -1,0 +1,25 @@
+<template>
+    <div class="tab-list" role="tablist" aria-label={label} onkeydown={handleKeyDown}>
+        <template for:each={tabItems} for:item="tab">
+            <button
+                key={tab.value}
+                type="button"
+                role="tab"
+                class={tab.className}
+                aria-selected={tab.ariaSelected}
+                tabindex={tab.tabIndex}
+                data-value={tab.value}
+                onclick={handleClick}
+            >
+                <span class="tab__content">
+                    <span class="tab__label">{tab.label}</span>
+                    <template lwc:if={tab.hasCount}>
+                        <span class="tab__count">{tab.count}</span>
+                        <span lwc:if={countAssistiveText} class="visually-hidden">{countAssistiveText}</span>
+                    </template>
+                </span>
+                <span class="tab__underscore" aria-hidden="true"></span>
+            </button>
+        </template>
+    </div>
+</template>

@@ -1,0 +1,36 @@
+:host {
+    display: block;
+}
+
+.picker {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.add-link {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 0.875rem;
+    color: var(--dxp-s-link-text-color, var(--portal-brand, #9c0d63));
+    cursor: pointer;
+}
+
+.add-link lightning-icon {
+    --slds-c-icon-color-foreground-default: currentColor;
+}
+
+.add-link:hover {
+    text-decoration: underline;
+}
+
+.add-link:focus-visible {
+    outline: 2px solid var(--portal-focus-ring, #ce86b1);
+    outline-offset: 2px;
+}

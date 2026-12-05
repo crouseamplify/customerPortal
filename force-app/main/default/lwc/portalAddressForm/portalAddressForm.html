@@ -1,0 +1,17 @@
+<template>
+    <div class="form">
+        <lightning-input
+            class="name"
+            label={nameLabel}
+            placeholder={namePlaceholder}
+            value={name}
+            required
+            onchange={handleNameChange}
+        ></lightning-input>
+        <c-portal-address-verify lwc:ref="verify" notice={notice}></c-portal-address-verify>
+        <div lwc:if={error} class="alert alert_error" role="alert">
+            <lightning-icon icon-name="utility:error" size="x-small" alternative-text=""></lightning-icon>
+            <div>{error}</div>
+        </div>
+    </div>
+</template>
