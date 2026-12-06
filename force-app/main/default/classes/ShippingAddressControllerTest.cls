@@ -50,7 +50,7 @@ private class ShippingAddressControllerTest {
     @IsTest
     static void shouldReturnOnlyCurrentActiveOwnedAddresses_WhenListing() {
         Test.startTest();
-        List<ShippingAddressController.ShippingAddressRow> rows = ShippingAddressController.getAddresses();
+        List<ShippingAddressController.ShippingAddressRow> rows = ShippingAddressController.getAddresses(null);
         Test.stopTest();
 
         Set<String> names = new Set<String>();
@@ -64,7 +64,7 @@ private class ShippingAddressControllerTest {
     @IsTest
     static void shouldCountOnlyOpenAllocations_WhenListing() {
         Test.startTest();
-        ShippingAddressController.ShippingAddressRow row = findRow(ShippingAddressController.getAddresses(), OWNED_COMPLETE);
+        ShippingAddressController.ShippingAddressRow row = findRow(ShippingAddressController.getAddresses(null), OWNED_COMPLETE);
         Test.stopTest();
 
         Assert.areEqual(1, row.openOrderCount, 'Confirmed counts as open; Submitted does not');
@@ -74,7 +74,7 @@ private class ShippingAddressControllerTest {
     @IsTest
     static void shouldFlagMissingDetails_WhenRequiredAnswersBlank() {
         Test.startTest();
-        ShippingAddressController.ShippingAddressRow row = findRow(ShippingAddressController.getAddresses(), OWNED_INCOMPLETE);
+        ShippingAddressController.ShippingAddressRow row = findRow(ShippingAddressController.getAddresses(null), OWNED_INCOMPLETE);
         Test.stopTest();
 
         Assert.isTrue(row.isMissingDetails, 'An address without site details should be flagged');
@@ -91,7 +91,7 @@ private class ShippingAddressControllerTest {
         insert bulkAddresses;
 
         Test.startTest();
-        List<ShippingAddressController.ShippingAddressRow> rows = ShippingAddressController.getAddresses();
+        List<ShippingAddressController.ShippingAddressRow> rows = ShippingAddressController.getAddresses(null);
         Test.stopTest();
 
         Assert.areEqual(BULK_COUNT + 2, rows.size(), 'Bulk addresses plus the two in-scope setup addresses');
@@ -103,7 +103,7 @@ private class ShippingAddressControllerTest {
 
         Test.startTest();
         try {
-            ShippingAddressController.getAddress(othersId);
+            ShippingAddressController.getAddress(othersId, null);
             Assert.fail('Expected AuraHandledException for an out-of-scope address');
         } catch (AuraHandledException error) {
             Assert.isTrue(error.getMessage().contains('no longer available'), 'Message should be customer-safe');
@@ -117,7 +117,7 @@ private class ShippingAddressControllerTest {
 
         Test.startTest();
         try {
-            ShippingAddressController.getAddress(supersededId);
+            ShippingAddressController.getAddress(supersededId, null);
             Assert.fail('Expected AuraHandledException for a superseded address');
         } catch (AuraHandledException error) {
             Assert.isTrue(error.getMessage().contains('no longer available'), 'Message should be customer-safe');
@@ -130,7 +130,7 @@ private class ShippingAddressControllerTest {
         ShippingAddressController.NewAddressInput input = buildNewAddressInput('United States');
 
         Test.startTest();
-        Id newId = ShippingAddressController.createAddress(input, null);
+        Id newId = ShippingAddressController.createAddress(input, null, null);
         Test.stopTest();
 
         Shipping_Address__c created = [
@@ -152,7 +152,7 @@ private class ShippingAddressControllerTest {
 
         Test.startTest();
         try {
-            ShippingAddressController.createAddress(input, null);
+            ShippingAddressController.createAddress(input, null, null);
             Assert.fail('Expected AuraHandledException when VAT ID is missing');
         } catch (AuraHandledException error) {
             Assert.isTrue(error.getMessage().contains('VAT ID is required'), 'Message should name the missing VAT ID');
@@ -168,7 +168,7 @@ private class ShippingAddressControllerTest {
 
         Test.startTest();
         try {
-            ShippingAddressController.createAddress(input, null);
+            ShippingAddressController.createAddress(input, null, null);
             Assert.fail('Expected AuraHandledException for missing answers');
         } catch (AuraHandledException error) {
             Assert.isTrue(error.getMessage().contains('Building name is required'), 'Message should list the building name');
@@ -183,7 +183,7 @@ private class ShippingAddressControllerTest {
         ShippingAddressController.SiteDetails details = buildDetails('Yes');
 
         Test.startTest();
-        ShippingAddressController.SaveResult result = ShippingAddressController.saveDetails(incompleteId, details, null);
+        ShippingAddressController.SaveResult result = ShippingAddressController.saveDetails(incompleteId, details, null, null);
         Test.stopTest();
 
         Shipping_Address__c saved = [SELECT Lift_Gate_Required__c, Pallet_Jack__c, Hours_of_Operation__c FROM Shipping_Address__c WHERE Id = :incompleteId];
@@ -200,7 +200,7 @@ private class ShippingAddressControllerTest {
         ShippingAddressController.SiteDetails details = buildDetails('No');
 
         Test.startTest();
-        ShippingAddressController.SaveResult result = ShippingAddressController.saveDetails(originalId, details, null);
+        ShippingAddressController.SaveResult result = ShippingAddressController.saveDetails(originalId, details, null, null);
         Test.stopTest();
 
         Assert.isTrue(result.wasCopied, 'An address on allocations should be copied');
@@ -215,7 +215,7 @@ private class ShippingAddressControllerTest {
         Id originalId = addressId(OWNED_COMPLETE);
 
         Test.startTest();
-        ShippingAddressController.deactivateAddress(originalId, null);
+        ShippingAddressController.deactivateAddress(originalId, null, null);
         Test.stopTest();
 
         Shipping_Address__c saved = [SELECT Inactive_Shipping_Addresse__c, Updated_Shipping_Address__c FROM Shipping_Address__c WHERE Id = :originalId];
@@ -231,7 +231,7 @@ private class ShippingAddressControllerTest {
 
         Test.startTest();
         String cycleId = ShippingAddressController.startTracking(context);
-        Id newId = ShippingAddressController.createAddress(buildNewAddressInput('United States'), cycleId);
+        Id newId = ShippingAddressController.createAddress(buildNewAddressInput('United States'), cycleId, null);
         Test.stopTest();
 
         Assert.isNotNull(cycleId, 'A tracking cycle should start');
@@ -265,6 +265,19 @@ private class ShippingAddressControllerTest {
         Assert.isFalse(ShippingAddressController.requiresVat(' USA '), 'USA needs no VAT');
         Assert.isFalse(ShippingAddressController.requiresVat(null), 'Unknown country needs no VAT');
         Assert.isTrue(ShippingAddressController.requiresVat('Canada'), 'Canada needs a VAT ID');
+    }
+
+    @IsTest
+    static void shouldListTestUsersAddresses_WhenTestUserSetInSandbox() {
+        PortalTestUser.isSandboxOverride = true;
+        Id otherUserId = [SELECT OwnerId FROM Shipping_Address__c WHERE Label__c = :OTHER_USER].OwnerId;
+
+        Test.startTest();
+        List<ShippingAddressController.ShippingAddressRow> rows = ShippingAddressController.getAddresses(otherUserId);
+        Test.stopTest();
+
+        Assert.areEqual(1, rows.size(), 'Only the test user\'s own address (the test user has no account)');
+        Assert.areEqual(OTHER_USER, rows[0].buildingName, 'Address owned by the test user');
     }
 
     private static void assertAllocationsAfterMove(Id copyId, Id originalId, String expectedHours) {

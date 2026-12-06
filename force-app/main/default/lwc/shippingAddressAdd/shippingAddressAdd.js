@@ -21,6 +21,8 @@ const US_COUNTRIES = new Set(['united states', 'us', 'usa']);
 export default class ShippingAddressAdd extends LightningElement {
     /** Show the "Shipping addresses" breadcrumb (hide when embedded elsewhere). */
     @api showBreadcrumb = false;
+    /** TESTING ONLY (remove before leaving the dev sandbox): see PortalTestUser. */
+    @api testUserId;
 
     verifiedAddress;
     details = { deliveryDays: [] };
@@ -122,7 +124,7 @@ export default class ShippingAddressAdd extends LightningElement {
                     verificationStatus: address.addressStatus,
                     details: this.details
                 },
-                flowCycleId: this.trackingCycleId
+                flowCycleId: this.trackingCycleId, testUserId: this.testUserId
             });
             this.dispatchEvent(new CustomEvent('saved', {
                 detail: { addressId, buildingName: this.details.buildingName, action: 'added' }

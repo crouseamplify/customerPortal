@@ -1,108 +1,13 @@
-import { LightningElement, track } from 'lwc';
+import { LightningElement, api, track } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
+// Same US phone check as the PD Scheduling contact fields: strips letters while typing, then checks the format.
+import { PHONE_PATTERN, PHONE_PATTERN_MESSAGE, cleanPhoneInput } from 'c/pdSchedulingUtils';
+import getOrders from '@salesforce/apex/OrderAllocationController.getOrders';
+import getOrderDetail from '@salesforce/apex/OrderAllocationController.getOrderDetail';
 
-// ============================================================
-// Mock Data — replaced by Apex in Phase 2
-// ============================================================
-
-const MOCK_BSOS = [
-    { id: 'bso001', pqNumber: 'PQ-2024-0142', customerQuote: 'CQ-55821', poNumber: 'PO-44103', program: 'Amplify ELA',     allocationStatus: 'Open',      orderEndDate: '2025-08-15' },
-    { id: 'bso002', pqNumber: 'PQ-2024-0287', customerQuote: 'CQ-55834', poNumber: 'PO-44109', program: 'Amplify ELA',     allocationStatus: 'Submitted', orderEndDate: '2025-06-30' },
-    { id: 'bso003', pqNumber: 'PQ-2024-0391', customerQuote: 'CQ-56011', poNumber: 'PO-44201', program: 'Amplify Science', allocationStatus: 'Open',      orderEndDate: '2025-09-01' },
-    { id: 'bso004', pqNumber: 'PQ-2023-0892', customerQuote: 'CQ-53441', poNumber: 'PO-43801', program: 'Amplify Science', allocationStatus: 'Confirmed', orderEndDate: '2024-12-15' },
-    { id: 'bso005', pqNumber: 'PQ-2024-0455', customerQuote: 'CQ-56221', poNumber: 'PO-44315', program: 'CKLA',            allocationStatus: 'Open',      orderEndDate: '2025-07-31' },
-    { id: 'bso006', pqNumber: 'PQ-2024-0512', customerQuote: 'CQ-56480', poNumber: 'PO-44402', program: 'CKLA',            allocationStatus: 'Draft',     orderEndDate: '2025-10-31' },
-];
-
-const MOCK_PRODUCTS = [
-    { id: 'p001', name: 'Amplify ELA Grade K Student Edition',      isbn: '978-1-68333-001-2', program: 'Amplify ELA',          available: 450  },
-    { id: 'p002', name: 'Amplify ELA Grade K Teacher Edition',      isbn: '978-1-68333-002-9', program: 'Amplify ELA',          available: 45   },
-    { id: 'p003', name: 'Amplify ELA Grade 1 Student Edition',      isbn: '978-1-68333-003-6', program: 'Amplify ELA',          available: 520  },
-    { id: 'p004', name: 'Amplify ELA Grade 1 Teacher Edition',      isbn: '978-1-68333-004-3', program: 'Amplify ELA',          available: 52   },
-    { id: 'p005', name: 'Amplify ELA Grade 2 Student Edition',      isbn: '978-1-68333-005-0', program: 'Amplify ELA',          available: 495  },
-    { id: 'p006', name: 'Amplify ELA Grade 2 Teacher Edition',      isbn: '978-1-68333-006-7', program: 'Amplify ELA',          available: 50   },
-    { id: 'p007', name: 'Amplify ELA Grade 3 Student Edition',      isbn: '978-1-68333-007-4', program: 'Amplify ELA',          available: 480  },
-    { id: 'p008', name: 'Amplify ELA Grade 3 Teacher Edition',      isbn: '978-1-68333-008-1', program: 'Amplify ELA',          available: 48   },
-    { id: 'p009', name: 'Amplify ELA Grade 4 Student Edition',      isbn: '978-1-68333-009-8', program: 'Amplify ELA',          available: 510  },
-    { id: 'p010', name: 'Amplify ELA Grade 4 Teacher Edition',      isbn: '978-1-68333-010-4', program: 'Amplify ELA',          available: 51   },
-    { id: 'p011', name: 'Amplify ELA Grade 5 Student Edition',      isbn: '978-1-68333-011-1', program: 'Amplify ELA',          available: 530  },
-    { id: 'p012', name: 'Amplify ELA Grade 5 Teacher Edition',      isbn: '978-1-68333-012-8', program: 'Amplify ELA',          available: 53   },
-    { id: 'p013', name: 'Amplify ELA Grade 6 Student Edition',      isbn: '978-1-68333-013-5', program: 'Amplify ELA',          available: 465  },
-    { id: 'p014', name: 'Amplify ELA Grade 6 Teacher Edition',      isbn: '978-1-68333-014-2', program: 'Amplify ELA',          available: 47   },
-    { id: 'p015', name: 'Amplify ELA Classroom Kit Grade K',        isbn: '978-1-68333-015-9', program: 'Amplify ELA',          available: 90   },
-    { id: 'p016', name: 'Amplify ELA Classroom Kit Grade 1',        isbn: '978-1-68333-016-6', program: 'Amplify ELA',          available: 104  },
-    { id: 'p017', name: 'Amplify ELA Classroom Kit Grade 2',        isbn: '978-1-68333-017-3', program: 'Amplify ELA',          available: 99   },
-    { id: 'p018', name: 'Amplify ELA Classroom Kit Grade 3',        isbn: '978-1-68333-018-0', program: 'Amplify ELA',          available: 96   },
-    { id: 'p019', name: 'Amplify ELA Classroom Kit Grade 4',        isbn: '978-1-68333-019-7', program: 'Amplify ELA',          available: 102  },
-    { id: 'p020', name: 'Amplify ELA Classroom Kit Grade 5',        isbn: '978-1-68333-020-3', program: 'Amplify ELA',          available: 106  },
-    { id: 'p021', name: 'Amplify ELA Supplemental Workbook K',      isbn: '978-1-68333-021-0', program: 'Amplify ELA',          available: 450  },
-    { id: 'p022', name: 'Amplify ELA Supplemental Workbook 1',      isbn: '978-1-68333-022-7', program: 'Amplify ELA',          available: 520  },
-    { id: 'p023', name: 'Amplify ELA Assessment Guide K',           isbn: '978-1-68333-023-4', program: 'Amplify ELA',          available: 45   },
-    { id: 'p024', name: 'Amplify ELA Assessment Guide 1',           isbn: '978-1-68333-024-1', program: 'Amplify ELA',          available: 52   },
-    { id: 'p025', name: 'Amplify ELA Assessment Guide 2',           isbn: '978-1-68333-025-8', program: 'Amplify ELA',          available: 50   },
-    { id: 'p026', name: 'Amplify ELA Family Letter Set K',          isbn: '978-1-68333-026-5', program: 'Amplify ELA',          available: 900  },
-    { id: 'p027', name: 'Amplify ELA Family Letter Set 1',          isbn: '978-1-68333-027-2', program: 'Amplify ELA',          available: 1040 },
-    { id: 'p028', name: 'Amplify ELA Family Letter Set 2',          isbn: '978-1-68333-028-9', program: 'Amplify ELA',          available: 990  },
-    { id: 'p029', name: 'Professional Learning Guide',              isbn: '978-1-68333-029-6', program: 'Amplify ELA',          available: 150  },
-    { id: 'p030', name: 'Shipping & Handling — Standard',           isbn: null,                program: 'Shipping and Handling', available: 1    },
-];
-
-const MOCK_CONTACTS = [
-    { value: 'con001', label: 'Sarah Johnson' },
-    { value: 'con002', label: 'Michael Torres' },
-    { value: 'con003', label: 'Emily Chen' },
-    { value: 'con004', label: 'David Williams' },
-];
-
-const MOCK_SITES = [
-    {
-        id: 'oa001', displayName: 'Lincoln Elementary', status: 'New', editable: true, configured: true,
-        addressId: 'addr001', addressLabel: 'Lincoln Elementary — 123 Main St, Springfield, IL 62701',
-        contactId: 'con001', contactPhone: '217-555-0101',
-        doNotDeliverBefore: '', blackoutStart: '', blackoutEnd: '',
-        fiscalYearEnd: '', roomOfChoice: '', floorNumber: null,
-    },
-    {
-        id: 'oa002', displayName: 'Roosevelt Middle School', status: 'Confirmed', editable: false, configured: true,
-        addressId: 'addr002', addressLabel: 'Roosevelt Middle School — 456 Oak Ave, Springfield, IL 62702',
-        contactId: 'con002', contactPhone: '217-555-0202',
-        doNotDeliverBefore: '', blackoutStart: '', blackoutEnd: '',
-        fiscalYearEnd: '', roomOfChoice: '', floorNumber: null,
-    },
-    {
-        id: 'oa003', displayName: 'Site 3', status: 'New', editable: true, configured: false,
-        addressId: null, addressLabel: null,
-        contactId: null, contactPhone: '',
-        doNotDeliverBefore: '', blackoutStart: '', blackoutEnd: '',
-        fiscalYearEnd: '', roomOfChoice: '', floorNumber: null,
-    },
-];
-
-const MOCK_SHIPPING_ADDRESSES = [
-    { value: 'addr001', label: 'Lincoln Elementary — 123 Main St, Springfield, IL 62701' },
-    { value: 'addr002', label: 'Roosevelt Middle School — 456 Oak Ave, Springfield, IL 62702' },
-    { value: 'addr003', label: 'South High School — 789 Elm Dr, Springfield, IL 62703' },
-    { value: 'addr004', label: 'District Office — 321 Center Blvd, Springfield, IL 62704' },
-    { value: 'addr005', label: 'Washington Elementary — 555 Park Rd, Springfield, IL 62705' },
-];
-
-// Pre-filled quantities for sites 1 and 2
-const INITIAL_QUANTITIES = {
-    'p001-oa001': 150,  'p001-oa002': 200,
-    'p002-oa001': 15,   'p002-oa002': 20,
-    'p003-oa001': 180,  'p003-oa002': 220,
-    'p004-oa001': 18,   'p004-oa002': 22,
-    'p005-oa001': 160,  'p005-oa002': 180,
-    'p006-oa001': 16,   'p006-oa002': 18,
-    'p007-oa001': 155,  'p007-oa002': 175,
-    'p008-oa001': 16,   'p008-oa002': 17,
-    'p015-oa001': 30,   'p015-oa002': 35,
-    'p016-oa001': 34,   'p016-oa002': 40,
-    'p026-oa001': 300,  'p026-oa002': 350,
-    'p027-oa001': 340,  'p027-oa002': 400,
-    'p029-oa001': 50,   'p029-oa002': 60,
-    'p030-oa001': 1,    'p030-oa002': 1,
-};
+const LOAD_ERROR = 'We couldn’t load your orders. Refresh the page or contact Support.';
+const DETAIL_ERROR = 'We couldn’t load this order. Go back to your orders and try again.';
+const NOT_SET = '—';
 
 const STATUS_BADGE_CLASSES = {
     'Open':        'status-badge status-open',
@@ -112,7 +17,92 @@ const STATUS_BADGE_CLASSES = {
     'Cancelled':   'status-badge status-cancelled',
     'In Progress': 'status-badge status-in-progress',
     'New':         'status-badge status-new',
+    'Processing':  'status-badge status-submitted',
+    'Not started': 'status-badge status-default',
 };
+
+// Program chips are tinted by subject, like the site's Literacy / Math / Science chips.
+const SUBJECT_CHIPS = [
+    { pattern: /science/i,                 chipClass: 'chip-science' },
+    { pattern: /math|desmos/i,             chipClass: 'chip-math' },
+    { pattern: /ela|ckla|mclass|literacy/i, chipClass: 'chip-literacy' },
+];
+
+// Dates show in US format (MM/DD/YYYY). The stored value is a plain yyyy-mm-dd date, so format it in
+// UTC to keep it from shifting a day in US time zones.
+const US_DATE = new Intl.DateTimeFormat('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', timeZone: 'UTC' });
+
+function formatUsDate(isoDate) {
+    return isoDate ? US_DATE.format(new Date(`${isoDate}T00:00:00Z`)) : '';
+}
+
+// The blackout end date can be at most 7 days after the start date (the portal flow's rule:
+// End <= Start + 7).
+const MAX_BLACKOUT_DAYS_APART = 7;
+
+// Delivery service levels (Order_Allocation__c.Delivery_Service_Level_Type__c) that include room-of-choice
+// delivery, and the one that also asks for a floor, from CALM_Portal_Order_Allocation_Modal.
+const ROOM_OF_CHOICE_LEVELS = ['Enhanced Plus', 'Premium'];
+const DELIVERY_FLOOR_LEVEL = 'Premium';
+// Mock: new sites get this level until real allocation records load.
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const FUTURE_DATE_MESSAGE = 'Choose a date after today.';
+
+/** Today in the user's time zone as yyyy-mm-dd. */
+function todayIsoDate() {
+    const now = new Date();
+    const pad = (value) => String(value).padStart(2, '0');
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** Days from one yyyy-mm-dd date to another (positive when `to` is later). */
+function daysBetween(from, to) {
+    return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+}
+
+/** yyyy-mm-dd plus a number of days. */
+function addDays(isoDate, days) {
+    return new Date(Date.parse(`${isoDate}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * Error message per delivery date field ('' when valid). Dates are yyyy-mm-dd strings, which compare
+ * correctly as text.
+ * @param {{doNotDeliverBefore: string, blackoutStart: string, blackoutEnd: string}} dates
+ * @returns {{doNotDeliverBefore: string, blackoutStart: string, blackoutEnd: string}}
+ */
+function getDeliveryDateErrors({ doNotDeliverBefore, blackoutStart, blackoutEnd, fiscalYearEnd }) {
+    const errors = { doNotDeliverBefore: '', blackoutStart: '', blackoutEnd: '', fiscalYearEnd: '' };
+    if (blackoutStart && !blackoutEnd) {
+        errors.blackoutEnd = 'Enter an end date for the blackout dates.';
+    } else if (blackoutEnd && !blackoutStart) {
+        errors.blackoutStart = 'Enter a start date for the blackout dates.';
+    } else if (blackoutStart && blackoutEnd) {
+        const span = daysBetween(blackoutStart, blackoutEnd);
+        if (span < 0) {
+            errors.blackoutEnd = 'Choose an end date on or after the start date.';
+        } else if (span > MAX_BLACKOUT_DAYS_APART) {
+            errors.blackoutEnd = `The end date can be up to ${MAX_BLACKOUT_DAYS_APART} days after the start date. Choose ${formatUsDate(addDays(blackoutStart, MAX_BLACKOUT_DAYS_APART))} or earlier.`;
+        }
+    }
+    if (doNotDeliverBefore && blackoutStart && doNotDeliverBefore >= blackoutStart) {
+        errors.doNotDeliverBefore = `Choose a date before the blackout dates (before ${formatUsDate(blackoutStart)}).`;
+    }
+    // Every date must be after today (the flow's rule). This message wins over the others.
+    const today = todayIsoDate();
+    const dates = { doNotDeliverBefore, blackoutStart, blackoutEnd, fiscalYearEnd };
+    Object.entries(dates).forEach(([key, value]) => {
+        if (value && value <= today) {
+            errors[key] = FUTURE_DATE_MESSAGE;
+        }
+    });
+    return errors;
+}
+
+function getSubjectChipClass(program) {
+    return SUBJECT_CHIPS.find(({ pattern }) => pattern.test(program))?.chipClass || 'chip-neutral';
+}
 
 // ============================================================
 // Component
@@ -121,6 +111,13 @@ const STATUS_BADGE_CLASSES = {
 export default class OrderAllocationManager extends LightningElement {
 
     // --- Navigation ---
+    /**
+     * TESTING ONLY (remove before leaving the dev sandbox): load this user's orders instead of the signed-in
+     * user's. Apex honors it only in a sandbox and only for internal users, e.g. an admin in Experience Builder.
+     * Defaults to test user Courtney Ortega.
+     */
+    @api testUserId = '005AK000008yTAeYAM';
+
     currentView = 'list';
     @track selectedBso = null;
 
@@ -140,13 +137,28 @@ export default class OrderAllocationManager extends LightningElement {
 
     // --- Drawer ---
     @track drawerOpen = false;
+    /** Set by "Add site" so the next render scrolls the new column into view. */
+    scrollToNewSite = false;
+    tableResizeObserver;
+    observedTableContainer;
+    phonePattern = PHONE_PATTERN;
+    phonePatternMessage = PHONE_PATTERN_MESSAGE;
+    /** Delivery date fields currently showing an error, so they clear once fixed. */
+    shownDateErrors = new Set();
     @track activeSite = null;
 
     // --- Submit Modal ---
     @track showSubmitModal = false;
 
-    shippingAddressOptions = MOCK_SHIPPING_ADDRESSES;
-    shippingContactOptions = MOCK_CONTACTS;
+    shippingAddressOptions = [];
+    shippingContactOptions = [];
+    orders = [];
+    isLoading = true;
+    loadError = '';
+    /** False when the request isn't Open (or there is none yet); the grid is then read-only. */
+    canEdit = false;
+    /** The order's delivery service level, used for sites added in the portal. */
+    newSiteServiceLevel = null;
 
 
     // ============================================================
@@ -154,13 +166,72 @@ export default class OrderAllocationManager extends LightningElement {
     // ============================================================
 
     connectedCallback() {
-        this.initializeBsoGroups();
+        this.loadOrders();
     }
 
     renderedCallback() {
         if (this.isTableView) {
             this.syncInputsFromQuantities();
+            this.revealNewSite();
         }
+        this.watchVisibleTableWidth();
+        this.focusOpenedSheet();
+    }
+
+    disconnectedCallback() {
+        this.tableResizeObserver?.disconnect();
+        this.tableResizeObserver = null;
+        this.observedTableContainer = null;
+    }
+
+    /**
+     * Keeps --oam-visible-width on the scroll area equal to its visible width (clientWidth, which leaves
+     * out the scrollbar), so the over-allocation message can span exactly what's in view, and
+     * --freeze-product equal to the product column's width, for the frozen columns' offsets.
+     */
+    watchVisibleTableWidth() {
+        const container = this.template.querySelector('.table-scroll-container');
+        if (container === this.observedTableContainer) {
+            return;
+        }
+        this.tableResizeObserver?.disconnect();
+        this.observedTableContainer = container;
+        if (!container) {
+            return;
+        }
+        const update = () => {
+            container.style.setProperty('--oam-visible-width', `${container.clientWidth}px`);
+            // The product column's width varies with the space available; the frozen number columns sit right after it.
+            const table = container.querySelector('.allocation-table');
+            const productHeader = container.querySelector('.th-freeze-1');
+            if (table && productHeader) {
+                table.style.setProperty('--freeze-product', `${productHeader.getBoundingClientRect().width}px`);
+            }
+        };
+        update();
+        this.tableResizeObserver = new ResizeObserver(update);
+        this.tableResizeObserver.observe(container);
+        const table = container.querySelector('.allocation-table');
+        if (table) {
+            // Adding or removing sites changes the table's width (and the product column) without resizing the container.
+            this.tableResizeObserver.observe(table);
+        }
+    }
+
+    /**
+     * After "Add site", scrolls the table to its right edge so the new site column is in view.
+     */
+    revealNewSite() {
+        if (!this.scrollToNewSite) {
+            return;
+        }
+        this.scrollToNewSite = false;
+        const container = this.template.querySelector('.table-scroll-container');
+        if (!container) {
+            return;
+        }
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        container.scrollTo({ left: container.scrollWidth, behavior: reduceMotion ? 'auto' : 'smooth' });
     }
 
 
@@ -168,10 +239,32 @@ export default class OrderAllocationManager extends LightningElement {
     // Initialization
     // ============================================================
 
+    /** Loads the user's orders for the list. */
+    async loadOrders() {
+        this.isLoading = true;
+        this.loadError = '';
+        try {
+            this.orders = (await getOrders({ testUserId: this.testUserId })).map((order) => ({
+                ...order,
+                customerQuote: order.customerQuote || '',
+                poNumber: order.poNumber || NOT_SET,
+                program: order.program || 'Other',
+                statusBadgeClass: this.getStatusBadgeClass(order.allocationStatus),
+                orderEndDateLabel: formatUsDate(order.orderEndDate) || NOT_SET,
+                manageLabel: `Manage order ${order.pqNumber}`,
+            }));
+            this.initializeBsoGroups();
+        } catch (error) {
+            this.loadError = error?.body?.message || LOAD_ERROR;
+        } finally {
+            this.isLoading = false;
+        }
+    }
+
     initializeBsoGroups() {
-        const grouped = MOCK_BSOS.reduce((acc, bso) => {
-            if (!acc[bso.program]) acc[bso.program] = [];
-            acc[bso.program].push(bso);
+        const grouped = this.orders.reduce((acc, order) => {
+            if (!acc[order.program]) acc[order.program] = [];
+            acc[order.program].push(order);
             return acc;
         }, {});
 
@@ -179,18 +272,79 @@ export default class OrderAllocationManager extends LightningElement {
             program,
             expanded: true,
             orderCount: orders.length,
-            orders: orders.map(o => ({ ...o, statusBadgeClass: this.getStatusBadgeClass(o.allocationStatus) })),
+            orders,
         }));
     }
 
-    initializeTableData() {
-        this.products = JSON.parse(JSON.stringify(MOCK_PRODUCTS));
-        this.sites    = JSON.parse(JSON.stringify(MOCK_SITES));
-        this.quantities = { ...INITIAL_QUANTITIES };
+    /**
+     * Fills the grid from OrderAllocationController.getOrderDetail. Dates arrive as yyyy-mm-dd (or
+     * nothing); the inputs expect '' for empty.
+     */
+    initializeTableData(detail) {
+        this.canEdit = detail.canEdit;
+        this.newSiteServiceLevel = detail.deliveryServiceLevel;
+        this.shippingAddressOptions = detail.shippingAddresses.map(({ value, label }) => ({ value, label }));
+        this.shippingContactOptions = detail.contacts.map(({ value, label, phone }) => ({ value, label, phone }));
+        this.products = detail.products.map((product) => ({ ...product, isbn: product.isbn || null, program: product.program || 'Other' }));
+        this.sites = detail.sites.map((site) => ({
+            ...site,
+            contactPhone: site.contactPhone || '',
+            doNotDeliverBefore: site.doNotDeliverBefore || '',
+            blackoutStart: site.blackoutStart || '',
+            blackoutEnd: site.blackoutEnd || '',
+            fiscalYearEnd: site.fiscalYearEnd || '',
+            roomOfChoice: site.roomOfChoice || '',
+            floorNumber: site.floorNumber ?? null,
+        }));
+        this.quantities = detail.quantities.reduce((acc, cell) => {
+            acc[`${cell.productId}-${cell.siteId}`] = cell.quantity;
+            return acc;
+        }, {});
         this.filteredProducts = [...this.products];
         this.searchTerm = '';
         this.programFilter = '';
-        this.siteCounter = 4;
+        this.currentPage = 1;
+        this.siteCounter = this.sites.length + 1;
+        this.setUpFirstSite(detail);
+    }
+
+    /**
+     * First-time setup, so the first step is never in question: an open request always shows at least one
+     * site, and when it has at most one site and no saved quantities, that site starts with this year's share
+     * of every product (all of it for single-year orders; 1 / years left, rounded up, for multi-year orders).
+     * Nothing is split once a second site exists or quantities have been saved.
+     */
+    setUpFirstSite(detail) {
+        if (!detail.canEdit || this.sites.length > 1 || detail.quantities.length > 0) {
+            return;
+        }
+        if (this.sites.length === 0) {
+            this.sites = [this.buildNewSite()];
+        }
+        const siteId = this.sites[0].id;
+        const yearsRemaining = Math.max(1, detail.yearsRemaining || 1);
+        this.quantities = this.products.reduce((acc, product) => {
+            if (product.available > 0) {
+                acc[`${product.id}-${siteId}`] = Math.min(product.available, Math.ceil(product.available / yearsRemaining));
+            }
+            return acc;
+        }, {});
+    }
+
+    /** A new, not yet configured site column, named "Site n". */
+    buildNewSite() {
+        const site = {
+            id:           `oa_new_${this.siteCounter}`,
+            displayName:  `Site ${this.siteCounter}`,
+            status:       'New',
+            editable:     true,
+            configured:   false,
+            addressId:    null,
+            addressLabel: null,
+            deliveryServiceLevel: this.newSiteServiceLevel,
+        };
+        this.siteCounter++;
+        return site;
     }
 
     // Sync uncontrolled input values from the quantities map after render.
@@ -219,10 +373,16 @@ export default class OrderAllocationManager extends LightningElement {
     // Getters — BSO List
     // ============================================================
 
+    get hasOrders()   { return !this.isLoading && this.orders.length > 0; }
+    get hasNoOrders() { return !this.loadError && this.orders.length === 0; }
+
     get bsoGroupsView() {
         return this.bsoGroups.map(g => ({
             ...g,
-            chevronIcon: g.expanded ? 'utility:chevrondown' : 'utility:chevronright',
+            chevronIcon: g.expanded ? 'utility:chevronup' : 'utility:chevrondown',
+            ariaExpanded: String(g.expanded),
+            chipClass: `program-chip ${getSubjectChipClass(g.program)}`,
+            countLabel: `${g.orderCount} ${g.orderCount === 1 ? 'order' : 'orders'}`,
         }));
     }
 
@@ -256,10 +416,12 @@ export default class OrderAllocationManager extends LightningElement {
             const remaining     = product.available - distributed;
             const overAllocated = remaining < 0;
 
+            // Flag only the sites that hold some of this product; a 0 isn't part of the problem.
             const siteDataFinal = siteData.map(s => ({
                 ...s,
-                inputClass: `qty-input${overAllocated ? ' qty-error' : ''}`,
+                inputClass: `qty-input${overAllocated && s.quantity > 0 ? ' qty-error' : ''}`,
             }));
+            const overBy = Math.abs(remaining);
 
             return {
                 ...product,
@@ -268,17 +430,27 @@ export default class OrderAllocationManager extends LightningElement {
                 remaining,
                 remainingClass: this.getRemainingClass(remaining),
                 overAllocated: overAllocated,
-                overAllocatedMessage: overAllocated ? `Over-allocated by ${Math.abs(remaining)} unit(s)` : '',
+                rowClass: overAllocated ? 'product-row product-row_over' : 'product-row',
+                bannerKey: `${product.id}-over`,
+                bannerColspan: 4 + this.sites.length,
+                overByLabel: `Over-allocated by ${overBy} ${overBy === 1 ? 'unit' : 'units'}.`,
             };
         });
     }
 
-    get managerBodyClass() {
-        return `manager-body${this.drawerOpen ? ' drawer-is-open' : ''}`;
+    /** Earliest date the delivery date pickers allow: tomorrow. */
+    get earliestDeliveryDate() {
+        return addDays(todayIsoDate(), 1);
     }
 
-    get drawerClass() {
-        return `site-drawer${this.drawerOpen ? ' drawer-open' : ''}`;
+    /** Room of choice shows for Enhanced Plus and Premium delivery (as in the portal flow). */
+    get showRoomOfChoice() {
+        return ROOM_OF_CHOICE_LEVELS.includes(this.activeSite?.deliveryServiceLevel);
+    }
+
+    /** Delivery floor shows for Premium delivery only. */
+    get showDeliveryFloor() {
+        return this.activeSite?.deliveryServiceLevel === DELIVERY_FLOOR_LEVEL;
     }
 
     get pagedProducts() {
@@ -376,12 +548,23 @@ export default class OrderAllocationManager extends LightningElement {
     // Handlers — Navigation
     // ============================================================
 
-    handleSelectBso(event) {
+    async handleSelectBso(event) {
         const bsoId = event.currentTarget.dataset.id;
-        const bso   = MOCK_BSOS.find(b => b.id === bsoId);
-        this.selectedBso = { ...bso, statusBadgeClass: this.getStatusBadgeClass(bso.allocationStatus) };
-        this.initializeTableData();
-        this.currentView = 'table';
+        this.isLoading = true;
+        this.loadError = '';
+        try {
+            const detail = await getOrderDetail({ orderId: bsoId, testUserId: this.testUserId });
+            this.selectedBso = {
+                ...this.orders.find((order) => order.id === bsoId),
+                customerQuote: detail.order.customerQuote || NOT_SET,
+            };
+            this.initializeTableData(detail);
+            this.currentView = 'table';
+        } catch (error) {
+            this.loadError = error?.body?.message || DETAIL_ERROR;
+        } finally {
+            this.isLoading = false;
+        }
     }
 
     handleBack() {
@@ -439,17 +622,8 @@ export default class OrderAllocationManager extends LightningElement {
     }
 
     handleAddSite() {
-        const newSite = {
-            id:           `oa_new_${this.siteCounter}`,
-            displayName:  `Site ${this.siteCounter}`,
-            status:       'New',
-            editable:     true,
-            configured:   false,
-            addressId:    null,
-            addressLabel: null,
-        };
-        this.siteCounter++;
-        this.sites = [...this.sites, newSite];
+        this.sites = [...this.sites, this.buildNewSite()];
+        this.scrollToNewSite = true;
     }
 
 
@@ -463,6 +637,7 @@ export default class OrderAllocationManager extends LightningElement {
         const site   = this.sites.find(s => s.id === siteId);
         if (site) {
             this.activeSite = { ...site };
+            this.shownDateErrors = new Set();
             this.drawerOpen = true;
         }
     }
@@ -558,6 +733,38 @@ export default class OrderAllocationManager extends LightningElement {
     handleCloseDrawer() {
         this.drawerOpen = false;
         this.activeSite = null;
+        this.sheetFocused = false;
+    }
+
+    /** Esc closes the Site Details sheet, like its X. */
+    handleSheetKeydown(event) {
+        if (event.key === 'Escape') {
+            event.stopPropagation();
+            this.handleCloseDrawer();
+        }
+    }
+
+    /**
+     * When the sheet opens: if the card starts lower on the screen and runs past the bottom, scrolls
+     * the card up to just below the site's pinned header so the whole sheet (with Save/Cancel) fits under the site's pinned header. Then moves focus
+     * into the sheet so keyboard users land in it. Runs once per opening.
+     */
+    focusOpenedSheet() {
+        if (!this.drawerOpen) {
+            this.sheetFocused = false;
+            return;
+        }
+        if (this.sheetFocused) return;
+        const sheet = this.template.querySelector('.site-sheet');
+        if (sheet) {
+            const headerHeight = parseFloat(getComputedStyle(sheet).getPropertyValue('--oam-sheet-top')) || 0;
+            const card = sheet.closest('.manager-body').getBoundingClientRect();
+            if (card.top > headerHeight && card.bottom > window.innerHeight) {
+                window.scrollBy(0, card.top - headerHeight);
+            }
+            sheet.focus({ preventScroll: true });
+            this.sheetFocused = true;
+        }
     }
 
     handleDisplayNameChange(event) {
@@ -566,7 +773,7 @@ export default class OrderAllocationManager extends LightningElement {
 
     handleAddressChange(event) {
         const addressId     = event.detail.value;
-        const addressOption = MOCK_SHIPPING_ADDRESSES.find(a => a.value === addressId);
+        const addressOption = this.shippingAddressOptions.find(a => a.value === addressId);
         this.activeSite = {
             ...this.activeSite,
             addressId,
@@ -577,31 +784,62 @@ export default class OrderAllocationManager extends LightningElement {
 
     handleContactChange(event) {
         const contactId = event.detail.value;
+        // Like the site flow, the phone starts as the contact's phone on file.
+        const contact = this.shippingContactOptions.find((option) => option.value === contactId);
         this.activeSite = {
             ...this.activeSite,
             contactId,
+            contactPhone: contact?.phone || '',
             configured: !!(this.activeSite.addressId && contactId),
         };
     }
 
     handlePhoneChange(event) {
-        this.activeSite = { ...this.activeSite, contactPhone: event.target.value };
+        this.activeSite = { ...this.activeSite, contactPhone: cleanPhoneInput(event.target) };
     }
 
     handleDoNotDeliverBeforeChange(event) {
         this.activeSite = { ...this.activeSite, doNotDeliverBefore: event.target.value };
+        this.validateDeliveryDates(false);
     }
 
     handleBlackoutStartChange(event) {
         this.activeSite = { ...this.activeSite, blackoutStart: event.target.value };
+        this.validateDeliveryDates(false);
     }
 
     handleBlackoutEndChange(event) {
         this.activeSite = { ...this.activeSite, blackoutEnd: event.target.value };
+        this.validateDeliveryDates(false);
+    }
+
+    /**
+     * Checks Do Not Deliver Before against the blackout dates, and the blackout range itself.
+     * While editing, errors show on fields that have a date (and clear once fixed); on Save, every
+     * field shows its error.
+     * @param {boolean} showAll True on Save
+     * @returns {boolean} True when the dates are valid
+     */
+    validateDeliveryDates(showAll) {
+        const errors = getDeliveryDateErrors(this.activeSite);
+        this.template.querySelectorAll('lightning-input[data-date]').forEach((field) => {
+            const key = field.dataset.date;
+            field.setCustomValidity(errors[key]);
+            if (showAll || field.value || this.shownDateErrors.has(key)) {
+                field.reportValidity();
+                if (errors[key]) {
+                    this.shownDateErrors.add(key);
+                } else {
+                    this.shownDateErrors.delete(key);
+                }
+            }
+        });
+        return Object.values(errors).every((message) => !message);
     }
 
     handleFiscalYearEndChange(event) {
         this.activeSite = { ...this.activeSite, fiscalYearEnd: event.target.value };
+        this.validateDeliveryDates(false);
     }
 
     handleRoomOfChoiceChange(event) {
@@ -613,6 +851,16 @@ export default class OrderAllocationManager extends LightningElement {
     }
 
     handleSaveDrawer() {
+        const datesValid = this.validateDeliveryDates(true);
+        // Required fields, phone format and the name, room and floor limits come from the inputs' own
+        // attributes (required, pattern, maxlength, min, max, step).
+        const otherFields = [...this.template.querySelectorAll(
+            '.site-sheet lightning-input:not([data-date]), .site-sheet lightning-combobox'
+        )];
+        const othersValid = otherFields.map((field) => field.reportValidity()).every(Boolean);
+        if (!datesValid || !othersValid) {
+            return;
+        }
         const siteId = this.activeSite.id;
         this.sites = this.sites.map(s => s.id === siteId ? { ...this.activeSite } : s);
         this.dispatchEvent(new ShowToastEvent({

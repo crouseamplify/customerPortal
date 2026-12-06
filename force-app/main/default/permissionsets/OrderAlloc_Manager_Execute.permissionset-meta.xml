@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <classAccesses>
+        <apexClass>OrderAllocationController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <description>Portal users: run OrderAllocationController to load the Order Allocation Manager. It reads order data in system mode scoped to the user's contact account, so no object access is granted here.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>Order Allocation - Manager (Execute)</label>
+    <license>Customer Community Plus Login</license>
+</PermissionSet>

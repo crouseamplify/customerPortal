@@ -1,113 +1,217 @@
+@import 'c/portalStyles';
+
+/* Colors come from the portal tokens in c/portalStyles (berry brand, design-system greys and muted
+   status tints), to match the site's Implementation overview and Digital program access pages. */
+
 /* ============================================================
    Container
    ============================================================ */
 .oam-container {
     padding: 1rem 1.25rem;
-    font-family: 'Salesforce Sans', Arial, sans-serif;
-    color: #181818;
+    color: var(--portal-text);
+}
+
+/* Loading and empty/error messages on the orders list */
+.load-spinner {
+    position: relative;
+    min-height: 120px;
+}
+
+.load-message {
+    margin: 0 0 1rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid #e9e9e9;
+    border-radius: 12px;
+    background: #fff;
+    color: var(--portal-text-secondary);
 }
 
 .oam-page-header {
     margin-bottom: 1.25rem;
     padding-bottom: 1rem;
-    border-bottom: 1px solid #e0e0e0;
+    border-bottom: 1px solid #e9e9e9;
+}
+
+/* Manage Orders: the card below carries the structure, so no rule under the title */
+.oam-page-header_plain {
+    padding-bottom: 0;
+    border-bottom: 0;
 }
 
 
 /* ============================================================
-   BSO List — Program Groups
+   BSO List — table in a card. Values measured from the site's
+   "Programs at a glance" table (computed styles, 16px base).
    ============================================================ */
-.program-group {
-    border: 1px solid #dddbda;
-    border-radius: 6px;
-    overflow: hidden;
+.list-card {
+    margin-top: 1.25rem;
+    padding: 16px 28px 12px;
+    background: #fff;
+    border: 1px solid #e9e9e9;
+    border-radius: 12px;
+    box-shadow: var(--portal-shadow-basic);
 }
 
-.program-group-header {
+.order-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 0.85rem;
+    color: var(--portal-grey-05);
+}
+
+.order-table th {
+    padding: 12px 10px;
+    border-bottom: 2px solid #464646;
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-align: left;
+    color: var(--portal-grey-05);
+}
+
+.col-order  { width: 28%; }
+.col-po     { width: 24%; }
+.col-end    { width: 16%; }
+.col-status { width: 18%; }
+
+/* Grey group row: subject pill and count, round caret button on the right */
+.group-row td {
+    padding: 0;
+    background: var(--portal-grey-01);
+    border-bottom: 1px solid #e9e9e9;
+}
+
+.group-toggle {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.75rem 1rem;
-    background: #f3f2f2;
+    gap: 6px;
+    width: 100%;
+    padding: 10px 18px;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 0.74375rem;
+    color: var(--portal-grey-05);
+    text-align: left;
     cursor: pointer;
-    user-select: none;
-    border-bottom: 1px solid #dddbda;
 }
 
-.program-group-header:hover {
-    background: #eae8e8;
+.group-toggle:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--portal-focus-ring);
 }
 
-.program-name {
-    flex: 1;
-    font-weight: 600;
-    font-size: 0.9375rem;
-    color: #181818;
+.group-count {
+    font-size: 0.651rem;
+    line-height: 20px;
+    color: var(--portal-text-secondary);
 }
 
-.order-count {
-    font-size: 0.75rem;
-    color: #706e6b;
-}
-
-.chevron-icon {
-    flex-shrink: 0;
-}
-
-
-/* ============================================================
-   BSO List — Order Rows
-   ============================================================ */
-.bso-row {
-    display: flex;
+.group-caret {
+    display: inline-flex;
+    justify-content: center;
     align-items: center;
-    gap: 1.25rem;
-    padding: 0.875rem 1rem;
-    border-bottom: 1px solid #f3f2f2;
-    transition: background 0.1s;
+    width: 30px;
+    height: 30px;
+    margin-left: auto;
+    border-radius: 50%;
+    --slds-c-icon-color-foreground-default: var(--portal-grey-05);
 }
 
-.bso-row:last-child {
-    border-bottom: none;
+.group-toggle:hover .group-caret {
+    background: rgba(0, 0, 0, 0.05);
 }
 
-.bso-row:hover {
-    background: #fafaf9;
-}
-
-.bso-info {
-    flex: 1;
-    min-width: 0;
-}
-
-.bso-pq-number {
-    font-weight: 600;
-    font-size: 0.9375rem;
-    color: #0070d2;
-    margin-bottom: 0.25rem;
-}
-
-.bso-meta {
-    font-size: 0.75rem;
-    color: #706e6b;
+/* Subject pills */
+.program-chip {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 7.8px;
+    border-radius: 13px;
+    font-size: 0.651rem;
+    font-weight: 500;
+    line-height: 20px;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
-.meta-label {
-    font-weight: 600;
-    color: #444;
+.chip-literacy { background: #fde1a8; color: #854900; }
+.chip-math     { background: #bfe7e4; color: #006159; }
+.chip-science  { background: #e5ddf0; color: #6b3ba1; }
+.chip-neutral  { background: #e9e9e9; color: var(--portal-text-secondary); }
+
+/* Order rows: bold value, small secondary line under it */
+.order-row td {
+    padding: 12px 10px;
+    border-bottom: 1px solid #e9e9e9;
+    vertical-align: top;
+    overflow-wrap: anywhere;
 }
 
-.bso-status-area {
-    min-width: 110px;
-    text-align: center;
-    flex-shrink: 0;
+tbody:last-child .order-row:last-child td {
+    border-bottom: 0;
 }
 
-.bso-actions {
-    flex-shrink: 0;
+.cell-primary {
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 18.4px;
+    color: var(--portal-grey-05);
+}
+
+.cell-secondary {
+    margin-top: 2px;
+    font-size: 0.7229rem;
+    line-height: 15px;
+    color: var(--portal-text-secondary);
+}
+
+/* Plain outlined button, like the site's "Manage team" / "Manage Rosters" */
+.plain-button {
+    height: 34px;
+    padding: 0 13.6px;
+    border: 1px solid var(--portal-grey-03);
+    border-radius: 5.44px;
+    background: #fff;
+    font: inherit;
+    font-size: 0.85rem;
+    line-height: 21.8px;
+    color: var(--portal-grey-05);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.plain-button_icon {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    --slds-c-icon-color-foreground-default: currentColor;
+}
+
+.plain-button:hover {
+    background: var(--portal-grey-01);
+}
+
+.plain-button:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--portal-focus-ring);
+}
+
+.col-action {
+    width: 9.5rem;
+    text-align: right;
+}
+
+.order-row .col-action {
+    vertical-align: middle;
+}
+
+/* Narrow: drop the end date column */
+@container (max-width: 560px) {
+    .col-end { display: none; }
+    .col-order { width: 32%; }
+    .col-po    { width: 30%; }
+    .col-status { width: 38%; }
 }
 
 
@@ -115,24 +219,27 @@
    Status Badges
    ============================================================ */
 .status-badge {
-    display: inline-block;
-    padding: 0.15rem 0.6rem;
-    border-radius: 999px;
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 17px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    line-height: 1;
     white-space: nowrap;
 }
 
-.status-open        { background: #e3f0ff; color: #0070d2; }
-.status-draft       { background: #f3f2f2; color: #706e6b; }
-.status-submitted   { background: #e8f5e0; color: #2e7d32; }
-.status-confirmed   { background: #efe8fc; color: #5c35cc; }
-.status-cancelled   { background: #fce8e8; color: #c62828; }
-.status-in-progress { background: #fff3e0; color: #e65100; }
-.status-new         { background: #e3f0ff; color: #0070d2; }
-.status-default     { background: #f3f2f2; color: #706e6b; }
+/* Muted tints, like the "New 2027–28" and "Needs attention" chips on the site */
+.status-open,
+.status-new,
+.status-draft,
+.status-default     { background: #e9e9e9; color: var(--portal-text-secondary); }
+.status-submitted,
+.status-in-progress { background: color-mix(in srgb, var(--portal-brand) 8%, #fff); border-color: color-mix(in srgb, var(--portal-brand) 25%, #fff); color: var(--portal-berry-dark); }
+.status-confirmed   { background: var(--portal-success-lightest); color: var(--portal-success-dark); }
+.status-cancelled   { background: color-mix(in srgb, var(--portal-destructive) 8%, #fff); border-color: color-mix(in srgb, var(--portal-destructive) 30%, #fff); color: var(--portal-destructive); }
 
 
 /* ============================================================
@@ -143,11 +250,11 @@
     align-items: center;
     gap: 0.375rem;
     font-size: 0.8125rem;
-    color: #706e6b;
+    color: var(--portal-text-secondary);
 }
 
 .breadcrumb-link {
-    color: #0070d2;
+    color: var(--portal-brand);
     cursor: pointer;
     text-decoration: none;
 }
@@ -156,8 +263,8 @@
     text-decoration: underline;
 }
 
-.breadcrumb-sep     { color: #b0adab; }
-.breadcrumb-current { color: #181818; font-weight: 500; }
+.breadcrumb-sep     { color: var(--portal-muted); }
+.breadcrumb-current { color: var(--portal-text); font-weight: 500; }
 
 .bso-summary-bar {
     display: flex;
@@ -176,13 +283,13 @@
     font-size: 0.6875rem;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #706e6b;
+    color: var(--portal-text-secondary);
     font-weight: 600;
 }
 
 .summary-value {
     font-size: 0.875rem;
-    color: #181818;
+    color: var(--portal-text);
     font-weight: 500;
 }
 
@@ -190,10 +297,14 @@
 /* ============================================================
    Manager Body  (table + drawer side-by-side)
    ============================================================ */
+/* One white card for the table and drawer, like the site's table cards */
 .manager-body {
+    position: relative;
     display: flex;
-    border: 1px solid #dddbda;
-    border-radius: 6px;
+    background: #fff;
+    border: 1px solid #e9e9e9;
+    border-radius: 12px;
+    box-shadow: var(--portal-shadow-basic);
     overflow: hidden;
     min-height: 400px;
 }
@@ -201,7 +312,7 @@
 .table-section {
     flex: 1;
     min-width: 0;
-    padding: 0.75rem;
+    padding: 16px 20px 12px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -236,16 +347,19 @@
 .table-scroll-container {
     overflow: auto;
     flex: 1;
-    border: 1px solid #dddbda;
-    border-radius: 4px;
     min-height: 200px;
     max-height: calc(100vh - 340px);
 }
 
 .allocation-table {
     width: 100%;
-    border-collapse: collapse;
+    /* Separate borders belong to each cell, so the frozen columns keep their lines while the
+       site columns scroll (collapsed borders stay with the table and scroll away). */
+    border-collapse: separate;
+    border-spacing: 0;
     table-layout: auto;
+    font-size: 0.85rem;
+    color: var(--portal-grey-05);
 }
 
 /* Sticky header */
@@ -255,82 +369,90 @@
     z-index: 10;
 }
 
-/* Frozen columns */
-.th-freeze-1, .td-freeze-1 {
-    position: sticky;
-    left: 0;
-    z-index: 5;
-    background: #fff;
-    min-width: 230px;
-    max-width: 260px;
+/* Frozen columns: the number columns have an exact width; the product column takes any spare width
+   (so a single site doesn't stretch across the table) and JS sets --freeze-product to its measured
+   width. Each sticky offset is the sum of the widths before it, so the columns stay put while the
+   site columns scroll. */
+.allocation-table {
+    --freeze-product: 260px;
+    --freeze-number: 96px;
 }
 
-.th-freeze-2, .td-freeze-2 {
-    position: sticky;
-    left: 230px;
-    z-index: 5;
-    background: #fff;
-    min-width: 88px;
-}
-
-.th-freeze-3, .td-freeze-3 {
-    position: sticky;
-    left: 318px;
-    z-index: 5;
-    background: #fff;
-    min-width: 88px;
-}
-
+.th-freeze-1, .td-freeze-1,
+.th-freeze-2, .td-freeze-2,
+.th-freeze-3, .td-freeze-3,
 .th-freeze-4, .td-freeze-4 {
     position: sticky;
-    left: 406px;
     z-index: 5;
+    box-sizing: border-box;
     background: #fff;
-    min-width: 88px;
 }
+
+.th-freeze-1, .td-freeze-1 {
+    left: 0;
+    min-width: 260px;
+}
+
+.th-freeze-2, .td-freeze-2,
+.th-freeze-3, .td-freeze-3,
+.th-freeze-4, .td-freeze-4 {
+    width: var(--freeze-number);
+    min-width: var(--freeze-number);
+    max-width: var(--freeze-number);
+}
+
+.th-freeze-2, .td-freeze-2 { left: var(--freeze-product); }
+.th-freeze-3, .td-freeze-3 { left: calc(var(--freeze-product) + var(--freeze-number)); }
+.th-freeze-4, .td-freeze-4 { left: calc(var(--freeze-product) + 2 * var(--freeze-number)); }
 
 .allocation-table thead .th-freeze-1,
 .allocation-table thead .th-freeze-2,
 .allocation-table thead .th-freeze-3,
 .allocation-table thead .th-freeze-4 {
     z-index: 11;
-    background: #f3f2f2;
+    background: #fff;
 }
 
 /* Column sizing */
-.col-product { min-width: 230px; }
+.col-product { overflow-wrap: anywhere; }
 .col-isbn    { min-width: 130px; }
-.col-number  { min-width: 88px; text-align: right; white-space: nowrap; }
-.col-input   { min-width: 130px; }
+.col-number  { text-align: right; white-space: nowrap; }
+.col-input   { width: 180px; min-width: 180px; }
 .col-remaining-header { font-weight: 700; }
 
-/* Header row 1 — site names */
+/* Header row 1 — site names; the fixed columns span both header rows */
 .site-header-row th {
-    padding: 0.5rem 0.5rem 0.25rem;
-    background: #f3f2f2;
-    border-bottom: 1px solid #dddbda;
-    font-weight: 600;
-    font-size: 0.6875rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: #3e3e3c;
+    padding: 12px 10px 6px;
+    background: #fff;
+    font-weight: 700;
+    font-size: 0.85rem;
+    text-align: left;
+    color: var(--portal-grey-05);
     vertical-align: bottom;
+}
+
+.site-header-row th[rowspan] {
+    padding-bottom: 12px;
+    border-bottom: 2px solid #464646;
+}
+
+.site-header-row th.col-number {
+    text-align: right;
 }
 
 /* Active site column highlight */
 .site-th-active {
-    background: #eaf4ff !important;
+    background: color-mix(in srgb, var(--portal-brand) 6%, #fff) !important;
 }
 
-/* Header row 2 — "Assigned" label */
+/* Header row 2 — "Assigned" label, with the dark rule under the header */
 .col-label-row th {
-    padding: 0.2rem 0.5rem;
-    background: #fafaf9;
-    border-bottom: 2px solid #dddbda;
-    font-size: 0.6875rem;
-    color: #706e6b;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    padding: 0 10px 8px;
+    background: #fff;
+    border-bottom: 2px solid #464646;
+    font-size: 0.7229rem;
+    font-weight: 400;
+    color: var(--portal-text-secondary);
     text-align: center;
 }
 
@@ -340,27 +462,26 @@
 
 /* Product rows */
 .product-row td {
-    padding: 0.35rem 0.5rem;
-    border-bottom: 1px solid #f3f2f2;
+    padding: 10px;
+    border-bottom: 1px solid #e9e9e9;
     vertical-align: middle;
-    font-size: 0.8125rem;
 }
 
 .product-row:hover td {
-    background: #fafaf9;
+    background: var(--portal-grey-01);
 }
 
 .product-row:hover .td-freeze-1,
 .product-row:hover .td-freeze-2,
 .product-row:hover .td-freeze-3,
 .product-row:hover .td-freeze-4 {
-    background: #fafaf9;
+    background: var(--portal-grey-01);
 }
 
 .product-name {
-    font-weight: 500;
-    color: #181818;
-    line-height: 1.3;
+    font-weight: 700;
+    line-height: 18.4px;
+    color: var(--portal-grey-05);
 }
 
 .product-meta-row {
@@ -370,37 +491,74 @@
     margin-top: 0.1rem;
 }
 
-.product-program-label {
-    font-size: 0.6875rem;
-    color: #b0adab;
-}
-
+.product-program-label,
 .product-isbn-inline {
-    font-size: 0.6875rem;
-    color: #b0adab;
+    font-size: 0.7229rem;
+    line-height: 15px;
+    color: var(--portal-text-secondary);
 }
 
 .product-isbn-inline::before {
     content: '·';
     margin-right: 0.375rem;
-    color: #c9c7c5;
+    color: var(--portal-grey-03);
 }
 
 /* Remaining column states */
 .remaining-error {
-    color: #c62828 !important;
+    color: var(--portal-destructive) !important;
     font-weight: 700;
-    background: #fff8f8;
 }
 
-.icon-over-allocated {
-    --slds-c-icon-color-foreground: #c62828;
-    vertical-align: middle;
-    margin-right: 0.25rem;
+/* Over-allocated product: the row and the banner under it share one tint */
+.product-row_over td,
+.product-row_over:hover td,
+.product-row_over .td-freeze-1,
+.product-row_over .td-freeze-2,
+.product-row_over .td-freeze-3,
+.product-row_over .td-freeze-4,
+.product-row_over:hover .td-freeze-1,
+.product-row_over:hover .td-freeze-2,
+.product-row_over:hover .td-freeze-3,
+.product-row_over:hover .td-freeze-4,
+.over-banner-row td {
+    background: color-mix(in srgb, var(--portal-destructive) 7%, #fff);
+}
+
+.product-row_over td {
+    border-bottom: 0;
+}
+
+.over-banner-row td {
+    padding: 0;
+    border-bottom: 1px solid #e9e9e9;
+}
+
+/* Pinned to the left of the visible area and exactly as wide as it (--oam-visible-width is the scroll
+   area's clientWidth, set from JS), so the message stays centered in view wherever the table is
+   scrolled */
+.over-banner {
+    position: sticky;
+    left: 0;
+    box-sizing: border-box;
+    width: var(--oam-visible-width, 100%);
+    padding: 0 14px 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.7229rem;
+    line-height: 15px;
+    color: var(--portal-destructive);
+    --slds-c-icon-color-foreground-default: var(--portal-destructive);
+}
+
+.over-banner strong {
+    font-weight: 700;
 }
 
 .remaining-zero {
-    color: #e65100;
+    color: var(--portal-warn);
     font-weight: 700;
 }
 
@@ -408,15 +566,19 @@
 /* ============================================================
    Site Column Header Content
    ============================================================ */
+/* Site name and controls sit centered above their quantity column */
 .site-header-content {
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: 0.25rem;
     min-width: 130px;
+    text-align: center;
 }
 
 .site-name-row {
     display: flex;
+    justify-content: center;
     align-items: center;
     gap: 0.3rem;
 }
@@ -425,27 +587,36 @@
     background: none;
     border: none;
     cursor: pointer;
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: #0070d2;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--portal-grey-05);
     padding: 0;
-    text-align: left;
+    text-align: center;
     line-height: 1.2;
 }
 
 .site-name-btn:hover {
+    color: var(--portal-brand);
     text-decoration: underline;
+}
+
+.site-name-btn:focus-visible {
+    outline: none;
+    border-radius: 2px;
+    box-shadow: 0 0 0 2px var(--portal-focus-ring);
 }
 
 .site-controls {
     display: flex;
+    justify-content: center;
     align-items: center;
     gap: 0.2rem;
     flex-wrap: wrap;
 }
 
-.icon-configured { --slds-c-icon-color-foreground: #2e7d32; }
-.icon-warning    { --slds-c-icon-color-foreground: #e65100; }
+.icon-configured { --slds-c-icon-color-foreground: var(--portal-success); }
+.icon-warning    { --slds-c-icon-color-foreground: var(--portal-warn); }
 
 
 /* ============================================================
@@ -459,10 +630,10 @@
 }
 
 .qty-btn {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
-    border: 1px solid #dddbda;
+    border: 1px solid var(--portal-grey-03);
     background: #fff;
     cursor: pointer;
     display: flex;
@@ -470,7 +641,7 @@
     justify-content: center;
     font-size: 1rem;
     font-weight: 600;
-    color: #444;
+    color: var(--portal-grey-05);
     line-height: 1;
     padding: 0;
     flex-shrink: 0;
@@ -478,38 +649,45 @@
 }
 
 .qty-btn:hover {
-    border-color: #0070d2;
-    color: #0070d2;
-    background: #e8f4ff;
+    border-color: var(--portal-text-secondary);
+    background: var(--portal-grey-01);
+}
+
+.qty-btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--portal-focus-ring);
 }
 
 .qty-input {
-    width: 58px;
+    width: 60px;
+    height: 28px;
     text-align: center;
-    border: 1px solid #dddbda;
+    border: 1px solid var(--portal-grey-03);
     border-radius: 4px;
-    padding: 0.2rem 0.25rem;
-    font-size: 0.8125rem;
+    padding: 0 0.25rem;
+    font: inherit;
+    font-size: 0.85rem;
+    color: var(--portal-grey-05);
     background: #fff;
     transition: border-color 0.1s, box-shadow 0.1s;
 }
 
 .qty-input:focus {
     outline: none;
-    border-color: #0070d2;
-    box-shadow: 0 0 0 2px rgba(0, 112, 210, 0.18);
+    border-color: var(--portal-brand);
+    box-shadow: 0 0 0 2px var(--portal-focus-ring);
 }
 
 .qty-error {
-    border-color: #c62828;
-    background: #fff8f8;
+    border-color: var(--portal-destructive);
+    background: color-mix(in srgb, var(--portal-destructive) 6%, #fff);
 }
 
 .qty-disabled {
-    background: #f3f2f2;
-    color: #a8a8a8;
+    background: var(--portal-grey-01);
+    color: var(--portal-text-secondary);
     cursor: not-allowed;
-    border-color: #e0e0e0;
+    border-color: #e9e9e9;
 }
 
 /* Remove browser number spinners */
@@ -530,8 +708,8 @@
 }
 
 .product-count {
-    font-size: 0.75rem;
-    color: #706e6b;
+    font-size: 0.7229rem;
+    color: var(--portal-text-secondary);
 }
 
 .page-size-picker {
@@ -542,14 +720,14 @@
 
 .page-size-label {
     font-size: 0.75rem;
-    color: #706e6b;
+    color: var(--portal-text-secondary);
     white-space: nowrap;
 }
 
 .page-size-select {
     font-size: 0.75rem;
-    color: #181818;
-    border: 1px solid #dddbda;
+    color: var(--portal-text);
+    border: 1px solid var(--portal-border);
     border-radius: 4px;
     padding: 0.1rem 0.25rem;
     background: #fff;
@@ -559,8 +737,8 @@
 
 .page-size-select:focus {
     outline: none;
-    border-color: #0176d3;
-    box-shadow: 0 0 0 1px #0176d3;
+    border-color: var(--portal-brand);
+    box-shadow: 0 0 0 2px var(--portal-focus-ring);
 }
 
 .pagination-controls {
@@ -571,7 +749,7 @@
 
 .page-label {
     font-size: 0.75rem;
-    color: #444;
+    color: var(--portal-text);
     min-width: 72px;
     text-align: center;
 }
@@ -583,69 +761,90 @@
 
 
 /* ============================================================
-   Right Drawer
+   Site Details sheet: appears over the table card (no animation) like
+   the site's Implementation team panel, with the table lightly shaded.
+   Kept inside the card so it stays in the order's context.
    ============================================================ */
-.site-drawer {
-    width: 0;
-    min-width: 0;
-    overflow: hidden;
-    transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-                min-width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    border-left: 0 solid #dddbda;
-    background: #fafaf9;
-    display: flex;
-    flex-direction: column;
-    flex-shrink: 0;
+.sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    background: rgba(0, 0, 0, 0.25);
 }
 
-.site-drawer.drawer-open {
-    width: 380px;
-    min-width: 380px;
-    border-left-width: 1px;
+.site-sheet {
+    --oam-sheet-top: 112px;
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 21;
+    width: 600px;
+    max-width: 100%;
+    background: #fff;
+    box-shadow: -4px 0 16px rgba(0, 0, 0, 0.12);
+    outline: none;
+}
+
+/* The sheet spans the whole card; its contents stick just below the site's pinned header and are
+   never taller than the space under it, so the form scrolls inside and Save/Cancel stay on screen.
+   --oam-sheet-top is the pinned header's height (measured from a screenshot). */
+.site-sheet__inner {
+    position: sticky;
+    top: var(--oam-sheet-top);
+    height: min(calc(100vh - var(--oam-sheet-top)), 100%);
+    display: flex;
+    flex-direction: column;
 }
 
 .drawer-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.75rem 1rem;
-    background: #f3f2f2;
-    border-bottom: 1px solid #dddbda;
+    gap: 1rem;
+    padding: 1.25rem 1.5rem;
+    background: #f6f6f6;
+    border-bottom: 1px solid #e9e9e9;
     flex-shrink: 0;
 }
 
+/* Serif heading, like the site's panel titles */
 .drawer-title {
-    font-weight: 600;
-    font-size: 0.9375rem;
-    color: #181818;
+    margin: 0;
+    font-family: var(--dxp-s-text-heading-extra-large-font-family, inherit);
+    font-size: 25px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--portal-text);
 }
 
 .drawer-close-btn {
     background: none;
     border: none;
     cursor: pointer;
-    padding: 0.2rem;
+    padding: 0.375rem;
     border-radius: 4px;
     display: flex;
     align-items: center;
-    color: #706e6b;
+    color: var(--portal-text-secondary);
 }
 
 .drawer-close-btn:hover {
-    background: #e0e0e0;
+    background: var(--portal-border);
 }
 
 .drawer-body {
     padding: 0;
     overflow-y: auto;
     flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
 }
 
 .drawer-section {
-    padding: 1rem;
-    border-bottom: 1px solid #e8e7e7;
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid #e9e9e9;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
@@ -656,17 +855,15 @@
 }
 
 .drawer-section-title {
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     font-weight: 700;
-    color: #444;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    color: var(--portal-text);
     margin: 0;
 }
 
 .drawer-section-hint {
     font-size: 0.75rem;
-    color: #706e6b;
+    color: var(--portal-text-secondary);
     margin: 0;
     line-height: 1.4;
 }
@@ -680,20 +877,69 @@
     align-items: flex-start;
     gap: 0.375rem;
     font-size: 0.75rem;
-    color: #706e6b;
-    background: #f3f2f2;
+    color: var(--portal-text-secondary);
+    background: var(--portal-grey-01);
     padding: 0.5rem 0.625rem;
     border-radius: 4px;
     line-height: 1.5;
 }
 
+/* Gray footer band with Cancel on the left and Save on the right, like the portal popups */
 .drawer-actions {
+    position: sticky;
+    bottom: 0;
+    /* Above the date fields' positioned calendar icons as the form scrolls under it */
+    z-index: 2;
+    margin-top: auto;
     display: flex;
-    gap: 0.5rem;
-    padding: 1rem;
-    border-top: 1px solid #e8e7e7;
-    background: #fafaf9;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 1.5rem;
+    background: var(--portal-grey-01);
     flex-shrink: 0;
+}
+
+/* Oval buttons, copied from c/portalModalStyles (.btn / .btn_ghost / .btn_primary). That module isn't
+   imported here because its :host rules would turn off this component's container queries. */
+.btn {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    height: 2.5em;
+    padding: 0 1.5em;
+    border: 1px solid transparent;
+    border-radius: 1.25em;
+    background: transparent;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.6;
+    color: var(--portal-grey-05);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.2s linear, background-color 0.2s linear, border-color 0.2s linear;
+}
+
+.btn_ghost:hover { background: rgba(0, 0, 0, 0.05); }
+.btn_ghost:active { background: rgba(0, 0, 0, 0.1); }
+
+.btn_primary {
+    background: var(--portal-berry);
+    color: #fff;
+}
+
+.btn_primary:hover { background: var(--portal-berry-dark); }
+.btn_primary:active { background: #2f041e; }
+
+.btn:focus { outline: none; }
+
+.btn:focus-visible {
+    box-shadow: 0 0 0 0.125em #fff, 0 0 0 0.3125em var(--portal-brand);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btn { transition: none; }
 }
 
 
@@ -726,7 +972,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 1rem 1.25rem;
-    border-bottom: 1px solid #dddbda;
+    border-bottom: 1px solid var(--portal-border);
 }
 
 .modal-close-btn {
@@ -737,11 +983,11 @@
     border-radius: 4px;
     display: flex;
     align-items: center;
-    color: #706e6b;
+    color: var(--portal-text-secondary);
 }
 
 .modal-close-btn:hover {
-    background: #f3f2f2;
+    background: var(--portal-grey-01);
 }
 
 .modal-body {
@@ -769,15 +1015,15 @@
 
 .preflight-icon { flex-shrink: 0; margin-top: 0.1rem; }
 
-.check-pass { background: #f0faf0; color: #1e6e1e; }
-.check-fail { background: #fce8e8; color: #c62828; }
-.check-warn { background: #fff8e1; color: #c05e00; }
+.check-pass { background: var(--portal-success-lightest); color: var(--portal-success-dark); }
+.check-fail { background: color-mix(in srgb, var(--portal-destructive) 8%, #fff); color: var(--portal-destructive); }
+.check-warn { background: var(--portal-alert-lightest); color: var(--portal-warn); }
 
 .modal-footer {
     display: flex;
     justify-content: flex-end;
     gap: 0.5rem;
     padding: 0.875rem 1.25rem;
-    border-top: 1px solid #dddbda;
-    background: #fafaf9;
+    border-top: 1px solid var(--portal-border);
+    background: var(--portal-grey-01);
 }

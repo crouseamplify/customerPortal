@@ -5,62 +5,90 @@
          ============================================================ -->
     <template lwc:if={isListView}>
         <div class="oam-container">
-            <div class="oam-page-header">
-                <h1 class="slds-text-heading_large">Manage Orders</h1>
+            <div class="oam-page-header oam-page-header_plain">
+                <h1 class="page-title">Manage Orders</h1>
                 <p class="slds-text-body_regular slds-m-top_x-small">
                     Select an Amplify Price Quote to view and manage your allocation quantities.
                 </p>
             </div>
 
-            <div class="bso-list slds-m-top_medium">
-                <template for:each={bsoGroupsView} for:item="group">
-                    <div key={group.program} class="program-group slds-m-bottom_small">
+            <template lwc:if={loadError}>
+                <div class="load-message" role="alert">{loadError}</div>
+            </template>
+            <template lwc:if={isLoading}>
+                <div class="load-spinner">
+                    <lightning-spinner alternative-text="Loading orders" size="small"></lightning-spinner>
+                </div>
+            </template>
+            <template lwc:elseif={hasNoOrders}>
+                <div class="load-message">You don’t have any orders to allocate right now.</div>
+            </template>
 
-                        <div class="program-group-header"
-                             data-program={group.program}
-                             onclick={handleToggleGroup}>
-                            <lightning-icon
-                                icon-name={group.chevronIcon}
-                                size="x-small"
-                                class="slds-m-right_x-small chevron-icon">
-                            </lightning-icon>
-                            <span class="program-name">{group.program}</span>
-                            <span class="order-count">{group.orderCount} order(s)</span>
-                        </div>
-
-                        <template lwc:if={group.expanded}>
-                            <div class="program-orders">
+            <!-- Orders by program, styled like the site's "Programs at a glance" table -->
+            <template lwc:if={hasOrders}>
+            <div class="list-card">
+                <table class="order-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="col-order">Order</th>
+                            <th scope="col" class="col-po">PO</th>
+                            <th scope="col" class="col-end">End date</th>
+                            <th scope="col" class="col-status">Allocation status</th>
+                            <th scope="col" class="col-action"><span class="slds-assistive-text">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <template for:each={bsoGroupsView} for:item="group">
+                        <tbody key={group.program}>
+                            <tr class="group-row">
+                                <td colspan="5">
+                                    <button type="button"
+                                            class="group-toggle"
+                                            aria-expanded={group.ariaExpanded}
+                                            data-program={group.program}
+                                            onclick={handleToggleGroup}>
+                                        <span class={group.chipClass}>{group.program}</span>
+                                        <span class="group-count">{group.countLabel}</span>
+                                        <span class="group-caret">
+                                            <lightning-icon icon-name={group.chevronIcon} size="x-small" alternative-text=""></lightning-icon>
+                                        </span>
+                                    </button>
+                                </td>
+                            </tr>
+                            <template lwc:if={group.expanded}>
                                 <template for:each={group.orders} for:item="order">
-                                    <div key={order.id} class="bso-row">
-                                        <div class="bso-info">
-                                            <div class="bso-pq-number">{order.pqNumber}</div>
-                                            <div class="bso-meta">
-                                                <span class="meta-label">Customer Quote:</span> {order.customerQuote}
-                                                &nbsp;&bull;&nbsp;
-                                                <span class="meta-label">PO:</span> {order.poNumber}
-                                                &nbsp;&bull;&nbsp;
-                                                <span class="meta-label">End Date:</span> {order.orderEndDate}
-                                            </div>
-                                        </div>
-                                        <div class="bso-status-area">
+                                    <tr key={order.id} class="order-row">
+                                        <td class="col-order">
+                                            <div class="cell-primary">{order.pqNumber}</div>
+                                        </td>
+                                        <td class="col-po">
+                                            <div class="cell-primary">{order.poNumber}</div>
+                                            <template lwc:if={order.customerQuote}>
+                                                <div class="cell-secondary">Quote {order.customerQuote}</div>
+                                            </template>
+                                        </td>
+                                        <td class="col-end">
+                                            <div class="cell-primary">{order.orderEndDateLabel}</div>
+                                        </td>
+                                        <td class="col-status">
                                             <span class={order.statusBadgeClass}>{order.allocationStatus}</span>
-                                        </div>
-                                        <div class="bso-actions">
-                                            <lightning-button
-                                                label="Manage Order"
-                                                variant="brand"
-                                                data-id={order.id}
-                                                onclick={handleSelectBso}>
-                                            </lightning-button>
-                                        </div>
-                                    </div>
+                                        </td>
+                                        <td class="col-action">
+                                            <button type="button"
+                                                    class="plain-button"
+                                                    data-id={order.id}
+                                                    aria-label={order.manageLabel}
+                                                    onclick={handleSelectBso}>
+                                                Manage order
+                                            </button>
+                                        </td>
+                                    </tr>
                                 </template>
-                            </div>
-                        </template>
-
-                    </div>
-                </template>
+                            </template>
+                        </tbody>
+                    </template>
+                </table>
             </div>
+            </template>
         </div>
     </template>
 
@@ -93,7 +121,7 @@
                     </div>
                     <div class="summary-field">
                         <span class="summary-label">Order End Date</span>
-                        <span class="summary-value">{selectedBso.orderEndDate}</span>
+                        <span class="summary-value">{selectedBso.orderEndDateLabel}</span>
                     </div>
                     <div class="summary-field">
                         <span class="summary-label">Status</span>
@@ -103,7 +131,7 @@
             </div>
 
             <!-- Main body: table + drawer -->
-            <div class={managerBodyClass}>
+            <div class="manager-body">
 
                 <!-- Table Section -->
                 <div class="table-section">
@@ -132,13 +160,14 @@
                                 </lightning-combobox>
                             </div>
                         </div>
+                        <template lwc:if={canEdit}>
                         <div class="toolbar-right">
-                            <lightning-button
-                                label="+ Add Site"
-                                variant="neutral"
-                                onclick={handleAddSite}>
-                            </lightning-button>
+                            <button type="button" class="plain-button plain-button_icon" onclick={handleAddSite}>
+                                <lightning-icon icon-name="utility:add" size="xx-small" alternative-text=""></lightning-icon>
+                                Add site
+                            </button>
                         </div>
+                        </template>
                     </div>
 
                     <!-- Table -->
@@ -222,7 +251,7 @@
 
                             <tbody>
                                 <template for:each={pagedProducts} for:item="product">
-                                    <tr key={product.id} class="product-row">
+                                    <tr key={product.id} class={product.rowClass}>
                                         <td class="col-product td-freeze-1">
                                             <div class="product-name">{product.name}</div>
                                             <div class="product-meta-row">
@@ -235,14 +264,6 @@
                                         <td class="col-number td-freeze-2">{product.available}</td>
                                         <td class="col-number td-freeze-3">{product.distributed}</td>
                                         <td class={product.remainingClass}>
-                                            <template lwc:if={product.overAllocated}>
-                                                <lightning-icon
-                                                    icon-name="utility:warning"
-                                                    size="xx-small"
-                                                    class="icon-over-allocated"
-                                                    title={product.overAllocatedMessage}>
-                                                </lightning-icon>
-                                            </template>
                                             {product.remaining}
                                         </td>
                                         <template for:each={product.siteData} for:item="siteCell">
@@ -282,6 +303,15 @@
                                                 </template>
                                             </td>
                                         </template>
+                                    </tr>
+                                    <!-- Over-allocation banner under the row, in the same tint -->
+                                    <tr lwc:if={product.overAllocated} key={product.bannerKey} class="over-banner-row">
+                                        <td colspan={product.bannerColspan}>
+                                            <div class="over-banner" role="status">
+                                                <lightning-icon icon-name="utility:warning" size="xx-small" alternative-text=""></lightning-icon>
+                                                <span><strong>{product.overByLabel}</strong> Lower a site’s quantity so the total fits what’s available.</span>
+                                            </div>
+                                        </td>
                                     </tr>
                                 </template>
                             </tbody>
@@ -330,26 +360,32 @@
                                 onclick={handleNextPage}>
                             </lightning-button-icon>
                         </div>
+                        <template lwc:if={canEdit}>
                         <div class="footer-actions">
+                            <button type="button" class="plain-button" onclick={handleSaveDraft}>Save draft</button>
                             <lightning-button
-                                label="Save Draft"
-                                variant="neutral"
-                                onclick={handleSaveDraft}>
-                            </lightning-button>
-                            <lightning-button
-                                label="Submit Order"
+                                label="Submit order"
                                 variant="brand"
                                 onclick={handleSubmitClick}>
                             </lightning-button>
                         </div>
+                        </template>
                     </div>
                 </div>
 
-                <!-- Right Drawer -->
-                <div class={drawerClass}>
+                <!-- Site Details sheet (over the page, page shaded behind) -->
+                <template lwc:if={drawerOpen}>
+                <div class="sheet-backdrop" onclick={handleCloseDrawer}></div>
+                <section
+                    class="site-sheet"
+                    role="dialog"
+                    aria-labelledby="site-sheet-title"
+                    tabindex="-1"
+                    onkeydown={handleSheetKeydown}>
+                    <div class="site-sheet__inner">
                     <div class="drawer-header">
-                        <span class="drawer-title">Site Details</span>
-                        <button class="drawer-close-btn" onclick={handleCloseDrawer} title="Close">
+                        <h2 class="drawer-title" id="site-sheet-title">Site Details</h2>
+                        <button class="drawer-close-btn" onclick={handleCloseDrawer} title="Close" aria-label="Close site details">
                             <lightning-icon icon-name="utility:close" size="small"></lightning-icon>
                         </button>
                     </div>
@@ -361,14 +397,18 @@
                                 <div class="drawer-field">
                                     <lightning-input
                                         label="Display Name"
+                                        required
                                         value={activeSite.displayName}
                                         placeholder="e.g., Lincoln Elementary"
+                                        maxlength="70"
+                                        message-when-too-long="Use 70 characters or fewer."
                                         onchange={handleDisplayNameChange}>
                                     </lightning-input>
                                 </div>
                                 <div class="drawer-field">
                                     <lightning-combobox
                                         label="Shipping Address"
+                                        required
                                         placeholder="Select a shipping address..."
                                         options={shippingAddressOptions}
                                         value={activeSite.addressId}
@@ -393,6 +433,7 @@
                                 <div class="drawer-field">
                                     <lightning-combobox
                                         label="Ship To Contact"
+                                        required
                                         placeholder="Select a contact..."
                                         options={shippingContactOptions}
                                         value={activeSite.contactId}
@@ -404,7 +445,10 @@
                                         type="tel"
                                         label="Phone"
                                         value={activeSite.contactPhone}
-                                        placeholder="e.g., 217-555-0101"
+                                        placeholder="e.g., (555) 555-0100"
+                                        required
+                                        pattern={phonePattern}
+                                        message-when-pattern-mismatch={phonePatternMessage}
                                         onchange={handlePhoneChange}>
                                     </lightning-input>
                                 </div>
@@ -419,6 +463,9 @@
                                         type="date"
                                         label="Do Not Deliver Before"
                                         value={activeSite.doNotDeliverBefore}
+                                        min={earliestDeliveryDate}
+                                        message-when-range-underflow="Choose a date after today."
+                                        data-date="doNotDeliverBefore"
                                         onchange={handleDoNotDeliverBeforeChange}>
                                     </lightning-input>
                                 </div>
@@ -433,6 +480,9 @@
                                         type="date"
                                         label="Blackout Start Date"
                                         value={activeSite.blackoutStart}
+                                        min={earliestDeliveryDate}
+                                        message-when-range-underflow="Choose a date after today."
+                                        data-date="blackoutStart"
                                         onchange={handleBlackoutStartChange}>
                                     </lightning-input>
                                 </div>
@@ -441,6 +491,9 @@
                                         type="date"
                                         label="Blackout End Date"
                                         value={activeSite.blackoutEnd}
+                                        min={earliestDeliveryDate}
+                                        message-when-range-underflow="Choose a date after today."
+                                        data-date="blackoutEnd"
                                         onchange={handleBlackoutEndChange}>
                                     </lightning-input>
                                 </div>
@@ -455,24 +508,34 @@
                                         type="date"
                                         label="Fiscal Year End Date"
                                         value={activeSite.fiscalYearEnd}
+                                        min={earliestDeliveryDate}
+                                        message-when-range-underflow="Choose a date after today."
+                                        data-date="fiscalYearEnd"
                                         onchange={handleFiscalYearEndChange}>
                                     </lightning-input>
                                 </div>
                             </div>
 
-                            <!-- Room of Choice -->
-                            <div class="drawer-section">
+                            <!-- Room of choice: Enhanced Plus and Premium delivery only -->
+                            <div lwc:if={showRoomOfChoice} class="drawer-section">
                                 <h4 class="drawer-section-title">Room of Choice</h4>
-                                <p class="drawer-section-hint">If your delivery service includes room-of-choice delivery, specify the destination room.</p>
+                                <p class="drawer-section-hint">Your delivery service includes delivery to a room of your choice within your delivery location. Please specify the delivery room here.</p>
                                 <div class="drawer-field">
                                     <lightning-input
                                         label="Room Name"
                                         value={activeSite.roomOfChoice}
                                         placeholder="e.g., Library, Room 204"
                                         maxlength="50"
+                                        message-when-too-long="Use 50 characters or fewer."
                                         onchange={handleRoomOfChoiceChange}>
                                     </lightning-input>
                                 </div>
+                            </div>
+
+                            <!-- Delivery floor: Premium delivery only -->
+                            <div lwc:if={showDeliveryFloor} class="drawer-section">
+                                <h4 class="drawer-section-title">Delivery Floor</h4>
+                                <p class="drawer-section-hint">Does access to your room require use of one or more flights of stairs (with no elevator available)? If so, please specify the floor.</p>
                                 <div class="drawer-field">
                                     <lightning-input
                                         type="number"
@@ -481,27 +544,25 @@
                                         min="1"
                                         max="9999"
                                         step="1"
+                                        message-when-range-underflow="Enter a floor number of 1 or higher."
+                                        message-when-range-overflow="Enter a floor number of 9999 or lower."
+                                        message-when-step-mismatch="Enter a whole number."
                                         onchange={handleFloorNumberChange}>
                                     </lightning-input>
                                 </div>
                             </div>
 
+                            <!-- Like the portal popups' footer: Cancel (Back style) left, Save (Done style) right -->
                             <div class="drawer-actions">
-                                <lightning-button
-                                    label="Save"
-                                    variant="brand"
-                                    onclick={handleSaveDrawer}>
-                                </lightning-button>
-                                <lightning-button
-                                    label="Cancel"
-                                    variant="neutral"
-                                    onclick={handleCloseDrawer}>
-                                </lightning-button>
+                                <button type="button" class="btn btn_ghost" onclick={handleCloseDrawer}>Cancel</button>
+                                <button type="button" class="btn btn_primary" onclick={handleSaveDrawer}>Save</button>
                             </div>
 
                         </div>
                     </template>
-                </div>
+                    </div>
+                </section>
+                </template>
 
             </div><!-- /manager-body -->
         </div>

@@ -17,6 +17,17 @@ public without sharing class ShippingAddressDataService {
 
     private static Id cachedContactAccountId;
     private static Boolean contactAccountResolved = false;
+    /** User whose addresses to use; the running user unless useTestUser picked a test user. */
+    private static Id scopeUserId;
+
+    /**
+     * TESTING ONLY (see PortalTestUser): use a test portal user's account and addresses for this request.
+     * @param testUserId Test User ID from the component properties, or blank
+     */
+    public static void useTestUser(String testUserId) {
+        scopeUserId = PortalTestUser.resolve(testUserId);
+        contactAccountResolved = false;
+    }
 
     /**
      * Account of the running user's contact, or null for users without a contact.
@@ -26,7 +37,7 @@ public without sharing class ShippingAddressDataService {
         if (contactAccountResolved) {
             return cachedContactAccountId;
         }
-        List<User> users = [SELECT Contact.AccountId FROM User WHERE Id = :UserInfo.getUserId() WITH SYSTEM_MODE LIMIT 1];
+        List<User> users = [SELECT Contact.AccountId FROM User WHERE Id = :getScopeUserId() WITH SYSTEM_MODE LIMIT 1];
         cachedContactAccountId = users.isEmpty() ? null : users[0].Contact?.AccountId;
         contactAccountResolved = true;
         return cachedContactAccountId;
@@ -38,7 +49,7 @@ public without sharing class ShippingAddressDataService {
      */
     public static List<Shipping_Address__c> getAddressesInScope() {
         Set<Id> accountIds = scopeAccountIds();
-        Id userId = UserInfo.getUserId();
+        Id userId = getScopeUserId();
         return [
             SELECT Id, Label__c, Delivery_Location_Type__c, Shipping_Street_1__c, Shipping_Street_2__c,
                 Shipping_City__c, Shipping_State__c, Shipping_Zip_Postal_Code__c, Shipping_Country__c,
@@ -67,7 +78,7 @@ public without sharing class ShippingAddressDataService {
             throw new ShippingAddressController.ShippingAddressException(NOT_AVAILABLE);
         }
         Set<Id> accountIds = scopeAccountIds();
-        Id userId = UserInfo.getUserId();
+        Id userId = getScopeUserId();
         List<Shipping_Address__c> addresses = [
             SELECT Id, Label__c, Delivery_Location_Type__c, Shipping_Street_1__c, Shipping_Street_2__c,
                 Shipping_City__c, Shipping_State__c, Shipping_Zip_Postal_Code__c, Shipping_Country__c,
@@ -191,6 +202,10 @@ public without sharing class ShippingAddressDataService {
      */
     public static List<String> getDeliveryDays() {
         return picklistValues(Shipping_Address__c.Days_of_Operation__c.getDescribe());
+    }
+
+    private static Id getScopeUserId() {
+        return scopeUserId ?? UserInfo.getUserId();
     }
 
     private static Set<Id> scopeAccountIds() {

@@ -38,6 +38,7 @@
     <template lwc:if={isAdd}>
         <c-shipping-address-add
             show-breadcrumb
+            test-user-id={testUserId}
             onsaved={handleSaved}
             oncancel={handleCancel}
         ></c-shipping-address-add>
@@ -46,6 +47,7 @@
     <template lwc:if={isEdit}>
         <c-shipping-address-edit
             record-id={editId}
+            test-user-id={testUserId}
             mode={editMode}
             show-breadcrumb
             onsaved={handleSaved}

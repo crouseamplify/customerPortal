@@ -26,6 +26,8 @@ export default class ShippingAddressEdit extends LightningElement {
     @api mode = 'edit';
     /** Show the "Shipping addresses" breadcrumb (hide when embedded elsewhere). */
     @api showBreadcrumb = false;
+    /** TESTING ONLY (remove before leaving the dev sandbox): see PortalTestUser. */
+    @api testUserId;
 
     address;
     details;
@@ -96,7 +98,7 @@ export default class ShippingAddressEdit extends LightningElement {
         this.isLoading = true;
         this.loadError = undefined;
         try {
-            this.address = await getAddress({ addressId: this.recordId });
+            this.address = await getAddress({ addressId: this.recordId, testUserId: this.testUserId });
             this.details = {
                 buildingName: this.address.buildingName ?? '',
                 locationType: this.address.locationType ?? '',
@@ -131,7 +133,7 @@ export default class ShippingAddressEdit extends LightningElement {
             const result = await saveDetails({
                 addressId: this.recordId,
                 details: this.details,
-                flowCycleId: this.trackingCycleId
+                flowCycleId: this.trackingCycleId, testUserId: this.testUserId
             });
             this.dispatchEvent(new CustomEvent('saved', {
                 detail: {
@@ -161,7 +163,7 @@ export default class ShippingAddressEdit extends LightningElement {
         this.saveError = undefined;
         this.isSaving = true;
         try {
-            await deactivateAddress({ addressId: this.recordId, flowCycleId: this.trackingCycleId });
+            await deactivateAddress({ addressId: this.recordId, flowCycleId: this.trackingCycleId, testUserId: this.testUserId });
             this.dispatchEvent(new CustomEvent('deactivated', {
                 detail: { addressId: this.recordId, buildingName: this.address.buildingName }
             }));

@@ -30,10 +30,12 @@ public with sharing class ShippingAddressController {
     /**
      * Returns the active, current shipping addresses the running user can manage.
      * @return Rows sorted by building name; empty list when none.
+     * @param testUserId TESTING ONLY: Test User ID from the component properties (see PortalTestUser), or blank
      */
     @AuraEnabled
-    public static List<ShippingAddressRow> getAddresses() {
+    public static List<ShippingAddressRow> getAddresses(String testUserId) {
         try {
+            ShippingAddressDataService.useTestUser(testUserId);
             List<Shipping_Address__c> addresses = ShippingAddressDataService.getAddressesInScope();
             Set<Id> addressIds = new Map<Id, Shipping_Address__c>(addresses).keySet();
             Map<Id, Integer> openCountById = ShippingAddressDataService.countOpenAllocations(addressIds);
@@ -52,10 +54,12 @@ public with sharing class ShippingAddressController {
      * @param addressId Shipping_Address__c Id
      * @return The address row, including its open order allocation count
      * @throws AuraHandledException when the address isn't available to the user
+     * @param testUserId TESTING ONLY: Test User ID from the component properties (see PortalTestUser), or blank
      */
     @AuraEnabled
-    public static ShippingAddressRow getAddress(Id addressId) {
+    public static ShippingAddressRow getAddress(Id addressId, String testUserId) {
         try {
+            ShippingAddressDataService.useTestUser(testUserId);
             Shipping_Address__c address = ShippingAddressDataService.getAddressInScope(addressId);
             Integer openCount = ShippingAddressDataService.countOpenAllocations(new Set<Id>{ address.Id }).get(address.Id) ?? 0;
             return new ShippingAddressRow(address, openCount);
@@ -118,10 +122,12 @@ public with sharing class ShippingAddressController {
      * @param input Verified address plus site details
      * @param flowCycleId Tracking cycle from startTracking (optional)
      * @return Id of the new Shipping_Address__c
+     * @param testUserId TESTING ONLY: Test User ID from the component properties (see PortalTestUser), or blank
      */
     @AuraEnabled
-    public static Id createAddress(NewAddressInput input, String flowCycleId) {
+    public static Id createAddress(NewAddressInput input, String flowCycleId, String testUserId) {
         try {
+            ShippingAddressDataService.useTestUser(testUserId);
             validateNewAddress(input);
             Shipping_Address__c address = new Shipping_Address__c(
                 Account_Name__c = ShippingAddressDataService.getContactAccountId(),
@@ -154,10 +160,12 @@ public with sharing class ShippingAddressController {
      * @param details Site details from the form
      * @param flowCycleId Tracking cycle from startTracking (optional)
      * @return Result with the Id now in use and how many open allocations were moved
+     * @param testUserId TESTING ONLY: Test User ID from the component properties (see PortalTestUser), or blank
      */
     @AuraEnabled
-    public static SaveResult saveDetails(Id addressId, SiteDetails details, String flowCycleId) {
+    public static SaveResult saveDetails(Id addressId, SiteDetails details, String flowCycleId, String testUserId) {
         try {
+            ShippingAddressDataService.useTestUser(testUserId);
             Shipping_Address__c original = ShippingAddressDataService.getAddressInScope(addressId);
             validateDetails(details, requiresVat(original.Shipping_Country__c));
             Shipping_Address__c updated = new Shipping_Address__c(Id = original.Id);
@@ -179,10 +187,12 @@ public with sharing class ShippingAddressController {
      * Matches the Edit flow: deactivation updates the record in place, never copies it.
      * @param addressId Shipping_Address__c Id
      * @param flowCycleId Tracking cycle from startTracking (optional)
+     * @param testUserId TESTING ONLY: Test User ID from the component properties (see PortalTestUser), or blank
      */
     @AuraEnabled
-    public static void deactivateAddress(Id addressId, String flowCycleId) {
+    public static void deactivateAddress(Id addressId, String flowCycleId, String testUserId) {
         try {
+            ShippingAddressDataService.useTestUser(testUserId);
             Shipping_Address__c address = ShippingAddressDataService.getAddressInScope(addressId);
             ShippingAddressDataService.deactivate(address.Id);
             // The Edit flow logs deactivation as an ordinary edit; kept for continuity of the analytics.

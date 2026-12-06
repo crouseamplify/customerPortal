@@ -1,4 +1,4 @@
-import { LightningElement } from 'lwc';
+import { LightningElement, api } from 'lwc';
 import getAddresses from '@salesforce/apex/ShippingAddressController.getAddresses';
 import { errorMessage } from 'c/shippingAddressUtils';
 
@@ -10,6 +10,13 @@ const VIEW = { LIST: 'list', ADD: 'add', EDIT: 'edit' };
  * addresses; Add and Edit open from the list and return to it with a confirmation.
  */
 export default class ShippingAddressManager extends LightningElement {
+    /**
+     * TESTING ONLY (remove before leaving the dev sandbox): manage this user's addresses instead of the
+     * signed-in user's. Apex honors it only in a sandbox and only for internal users (see PortalTestUser).
+     * Defaults to test user Courtney Ortega.
+     */
+    @api testUserId = '005AK000008yTAeYAM';
+
     view = VIEW.LIST;
     addresses = [];
     isLoading = true;
@@ -47,7 +54,7 @@ export default class ShippingAddressManager extends LightningElement {
         this.isLoading = true;
         this.loadError = undefined;
         try {
-            this.addresses = await getAddresses();
+            this.addresses = await getAddresses({ testUserId: this.testUserId });
         } catch (error) {
             this.loadError = errorMessage(error);
         } finally {

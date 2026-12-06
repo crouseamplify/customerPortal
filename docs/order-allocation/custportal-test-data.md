@@ -1,0 +1,24 @@
+# Order Allocation Manager: custportal test data
+
+Seeded 2026-12-06 for test user Courtney Ortega (`005AK000008yTAeYAM`, contact account Oakland Unified School Dist `001AK00000S5TvvYAF`). Existing custportal orders were re-pointed to Oakland rather than copied from Staging.
+
+## Orders by stage
+
+| Stage | Order (BSO) | Request (OAR) | Sites |
+|---|---|---|---|
+| Open, nothing allocated | PQ 260209-510044 `aFUAK00000003io4AA` | `aFXAK000000IC9B4AW` (new, Open) | none |
+| Open, in progress | PQ 240410-351561 `aFUAK00000003ig4AA` | `aFXAK000000IBxu4AG` Open | Lower Campus: In Progress, Premium; Upper Campus: Confirmed, Enhanced Plus |
+| Submitted | PQ 250818-464814 `aFUAK00000003kM4AQ` | `aFXAK000000IBza4AG` Submitted | LEARN Hunter Perkins: Submitted |
+| Processing | PQ 240807-383273 `aFUAK00000003kK4AQ` | `aFXAK000000IBzY4AW` Sync Completed | LEARN Romano Butler: Sync Completed |
+
+## What changed (original values, to undo)
+
+- **Orders:** all four set to Account = Oakland, Status = In Progress - Year 1, Visible.
+  - Before: 260209-510044 was on North Country Su 31 `001AK00000S5TvsYAF`; 240410-351561 was Fully Shipped (already Oakland); 250818-464814 was on Learn Chtr Sch Hunter Perkins `001AK00000S5ZZoYAN`; 240807-383273 was on Learn Chtr Sch Romano Butler `001AK00000S5ZZuYAN`.
+- **Requests:** `aFXAK000000IBxu4AG` was Submitted; `aFXAK000000IBzY4AW` was Submitted. `aFXAK000000IC9B4AW` was inserted.
+- **Sites:**
+  - `aFZAK00000003Z04AI` and `aFZAK00000003Z14AI` (Lower and Upper Campus) were Sync Completed, Lock_Allocation__c true, Confirmed 2024-06-21, no service level. Confirmed_Date__c was cleared on Lower Campus.
+  - `aFZAK00000003ah4AA` was Sync Completed. Its Related_Account__c and the Related_Account__c of `aFZAK00000003af4AA` were moved to Oakland.
+- **Order lines:** the 83 lines on 240410-351561, 250818-464814 and 240807-383273 had Remaining_Quantity__c = 0 (fully shipped). It was set to Quantity__c so the grid's Remaining > 0 filter shows them.
+
+Ship-to contacts and addresses on the moved sites still belong to their original accounts. The grid adds a site's current contact and address to the choices, so they still show.

@@ -1,0 +1,325 @@
+/**
+ * Order Allocation Manager data for the portal (c/orderAllocationManager): the user's orders, and for
+ * one order its products, sites, quantities, shipping addresses and ship-to contacts. Read-only for now;
+ * saving and submitting come later.
+ *
+ * Data access runs through OrderAllocationDataService, which uses the same system-mode scope as the
+ * portal flows it replaces. In sandboxes, internal users can pass a Test User ID to see that user's data. Raw processing and sync statuses are internal, so
+ * they reach the portal only as "Processing".
+ */
+public with sharing class OrderAllocationController {
+
+    private static final String LOAD_ORDERS_ERROR = 'We couldn’t load your orders. Refresh the page or contact Support.';
+    private static final String LOAD_ORDER_ERROR = 'We couldn’t load this order. Go back to your orders and try again.';
+    private static final String STATUS_NOT_STARTED = 'Not started';
+    private static final String STATUS_PROCESSING = 'Processing';
+    private static final String REQUEST_STATUS_OPEN = 'Open';
+    /** Statuses the portal shows as-is; any other request or site status shows as Processing. */
+    private static final Set<String> SHOWN_STATUSES = new Set<String>{
+        REQUEST_STATUS_OPEN, 'Submitted', 'New', 'In Progress', 'Confirmed'
+    };
+
+    /**
+     * The user's orders for the Manage Orders list.
+     * @param testUserId Test User ID from the component properties (sandbox, internal users only), or blank
+     * @return Orders, most recent end date first; empty when the user has none
+     * @throws AuraHandledException with a user-friendly message when loading fails
+     * @example
+     * List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null);
+     */
+    @AuraEnabled
+    public static List<OrderSummary> getOrders(String testUserId) {
+        try {
+            List<OrderSummary> orders = new List<OrderSummary>();
+            Id accountId = OrderAllocationDataService.getAccountId(OrderAllocationDataService.getScopeUserId(testUserId));
+            for (Blanket_Sales_Orders__c order : OrderAllocationDataService.getOrders(accountId)) {
+                orders.add(new OrderSummary(order));
+            }
+            return orders;
+        } catch (Exception e) {
+            throw newAuraException(LOAD_ORDERS_ERROR, e);
+        }
+    }
+
+    /**
+     * One order's allocation grid.
+     * @param orderId Blanket_Sales_Orders__c Id from getOrders
+     * @param testUserId Test User ID from the component properties (sandbox, internal users only), or blank
+     * @return The order, its products and the latest request's sites and quantities
+     * @throws AuraHandledException when the order isn't on the user's list or loading fails
+     * @example
+     * OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId, null);
+     */
+    @AuraEnabled
+    public static OrderDetail getOrderDetail(Id orderId, String testUserId) {
+        try {
+            Id userId = OrderAllocationDataService.getScopeUserId(testUserId);
+            Id accountId = OrderAllocationDataService.getAccountId(userId);
+            Blanket_Sales_Orders__c order = OrderAllocationDataService.getOrder(accountId, orderId);
+            if (order == null) {
+                throw new OrderAllocationException('Order not in scope: ' + orderId);
+            }
+            OrderDetail detail = new OrderDetail(order);
+            Order_Allocation_Request__c request = latestRequest(order);
+            List<Order_Allocation__c> sites = request == null
+                ? new List<Order_Allocation__c>()
+                : OrderAllocationDataService.getSites(request.Id);
+            Map<Id, Decimal> savedQuantityByProduct = addSites(detail, sites);
+            for (Blanket_Sales_Order_Product__c product : OrderAllocationDataService.getProducts(orderId)) {
+                detail.products.add(new ProductRow(product, savedQuantityByProduct.get(product.Id) ?? 0));
+            }
+            addOptions(detail, accountId, userId, sites);
+            return detail;
+        } catch (Exception e) {
+            throw newAuraException(LOAD_ORDER_ERROR, e);
+        }
+    }
+
+    /**
+     * Adds the sites and their quantities to the detail.
+     * @return Quantity this request already holds per order line, which is added back to Available
+     *         (Available_Quantity_Calculated__c subtracts every allocation, including this request's)
+     */
+    private static Map<Id, Decimal> addSites(OrderDetail detail, List<Order_Allocation__c> sites) {
+        Map<Id, Decimal> savedQuantityByProduct = new Map<Id, Decimal>();
+        for (Order_Allocation__c site : sites) {
+            detail.sites.add(new SiteColumn(site));
+            for (Order_Allocation_Product__c line : site.Order_Allocation_Products__r) {
+                Decimal quantity = line.Quantity__c ?? 0;
+                if (quantity == 0) {
+                    continue;
+                }
+                detail.quantities.add(new QuantityCell(line.Blanket_Sales_Order_Product__c, site.Id, quantity));
+                Decimal saved = savedQuantityByProduct.get(line.Blanket_Sales_Order_Product__c) ?? 0;
+                savedQuantityByProduct.put(line.Blanket_Sales_Order_Product__c, saved + quantity);
+            }
+        }
+        return savedQuantityByProduct;
+    }
+
+    /** Address and contact choices, plus each site's current ones when they're outside the lists. */
+    private static void addOptions(OrderDetail detail, Id accountId, Id userId, List<Order_Allocation__c> sites) {
+        Set<Id> addressIds = new Set<Id>();
+        for (Shipping_Address__c address : OrderAllocationDataService.getShippingAddresses(accountId, userId)) {
+            detail.shippingAddresses.add(new Option(address.Id, formatAddress(address), null));
+            addressIds.add(address.Id);
+        }
+        Set<Id> contactIds = new Set<Id>();
+        if (accountId != null) {
+            for (Contact contact : OrderAllocationDataService.getShipToContacts(accountId)) {
+                detail.contacts.add(new Option(contact.Id, contact.Name, contact.Phone));
+                contactIds.add(contact.Id);
+            }
+        }
+        for (Order_Allocation__c site : sites) {
+            if (site.Shipping_Address__c != null && addressIds.add(site.Shipping_Address__c)) {
+                detail.shippingAddresses.add(new Option(site.Shipping_Address__c, formatAddress(site.Shipping_Address__r), null));
+            }
+            if (site.Ship_To_Contact__c != null && contactIds.add(site.Ship_To_Contact__c)) {
+                detail.contacts.add(new Option(site.Ship_To_Contact__c, site.Ship_To_Contact__r.Name, site.Ship_To_Contact__r.Phone));
+            }
+        }
+    }
+
+    private static Order_Allocation_Request__c latestRequest(Blanket_Sales_Orders__c order) {
+        List<Order_Allocation_Request__c> requests = order.Order_Allocation_Requests__r;
+        return requests == null || requests.isEmpty() ? null : requests[0];
+    }
+
+    /** "Label — street, city, ST zip", skipping blank parts. */
+    private static String formatAddress(Shipping_Address__c address) {
+        String street = String.join(new List<String>{ address.Shipping_Street_1__c ?? '', address.Shipping_Street_2__c ?? '' }, ' ').trim();
+        String stateZip = String.join(new List<String>{ address.Shipping_State__c ?? '', address.Shipping_Zip_Postal_Code__c ?? '' }, ' ').trim();
+        List<String> parts = new List<String>();
+        for (String part : new List<String>{ street, address.Shipping_City__c, stateZip }) {
+            if (String.isNotBlank(part)) {
+                parts.add(part);
+            }
+        }
+        String line = String.join(parts, ', ');
+        if (String.isBlank(address.Label__c)) {
+            return line;
+        }
+        return String.isBlank(line) ? address.Label__c : address.Label__c + ' — ' + line;
+    }
+
+    /**
+     * Order years left including the current one, from the order's Current_Year__c and
+     * Total_Number_of_Years__c formulas. Single-year orders, and orders past their end date or whose
+     * current year can't be worked out, count as 1 (allocate everything).
+     */
+    private static Integer yearsRemaining(Blanket_Sales_Orders__c order) {
+        if (!order.Multi_Year__c || order.Total_Number_of_Years__c == null || !(order.Current_Year__c ?? '').isNumeric()) {
+            return 1;
+        }
+        Integer remaining = order.Total_Number_of_Years__c.intValue() - Integer.valueOf(order.Current_Year__c) + 1;
+        return Math.max(1, remaining);
+    }
+
+    /** Portal status for a request or site; raw processing and sync statuses show as Processing. */
+    private static String portalStatus(String status) {
+        if (status == null) {
+            return STATUS_NOT_STARTED;
+        }
+        return SHOWN_STATUSES.contains(status) ? status : STATUS_PROCESSING;
+    }
+
+    private static AuraHandledException newAuraException(String message, Exception cause) {
+        AuraHandledException auraException = new AuraHandledException(message);
+        auraException.setMessage(message);
+        auraException.initCause(cause);
+        return auraException;
+    }
+
+    /** One row on the Manage Orders list. */
+    public class OrderSummary {
+        @AuraEnabled public Id id;
+        @AuraEnabled public String pqNumber;
+        @AuraEnabled public String customerQuote;
+        @AuraEnabled public String poNumber;
+        @AuraEnabled public String program;
+        @AuraEnabled public Date orderEndDate;
+        @AuraEnabled public String allocationStatus;
+
+        /**
+         * @param order Queried order with its latest request
+         */
+        public OrderSummary(Blanket_Sales_Orders__c order) {
+            this.id = order.Id;
+            this.pqNumber = order.PQ_Number__c;
+            this.customerQuote = order.Customer_Quote_Number__c;
+            this.poNumber = order.PO_Number__c;
+            this.program = order.Program__c;
+            this.orderEndDate = order.Order_End_Date__c;
+            this.allocationStatus = portalStatus(latestRequest(order)?.Status__c);
+        }
+    }
+
+    /** The allocation grid for one order. */
+    public class OrderDetail {
+        @AuraEnabled public OrderSummary order;
+        /** True while the request is Open; otherwise the grid is read-only. */
+        @AuraEnabled public Boolean canEdit;
+        /** Delivery service level for sites added in the portal. */
+        @AuraEnabled public String deliveryServiceLevel;
+        /** Order years left including this one (1 for single-year orders); sets the first site's starting share. */
+        @AuraEnabled public Integer yearsRemaining;
+        @AuraEnabled public List<ProductRow> products = new List<ProductRow>();
+        @AuraEnabled public List<SiteColumn> sites = new List<SiteColumn>();
+        @AuraEnabled public List<QuantityCell> quantities = new List<QuantityCell>();
+        @AuraEnabled public List<Option> shippingAddresses = new List<Option>();
+        @AuraEnabled public List<Option> contacts = new List<Option>();
+
+        /**
+         * @param order Queried order with its latest request
+         */
+        public OrderDetail(Blanket_Sales_Orders__c order) {
+            this.order = new OrderSummary(order);
+            this.canEdit = latestRequest(order)?.Status__c == REQUEST_STATUS_OPEN;
+            this.deliveryServiceLevel = order.Delivery_Service_Level__c;
+            this.yearsRemaining = yearsRemaining(order);
+        }
+    }
+
+    /** One order line. Available includes what this request already holds, as in the original grid. */
+    public class ProductRow {
+        @AuraEnabled public Id id;
+        @AuraEnabled public String name;
+        @AuraEnabled public String isbn;
+        @AuraEnabled public String program;
+        @AuraEnabled public Decimal available;
+
+        /**
+         * @param product Queried order line
+         * @param savedQuantity Quantity this request's sites already hold
+         */
+        public ProductRow(Blanket_Sales_Order_Product__c product, Decimal savedQuantity) {
+            this.id = product.Id;
+            this.name = product.Product_Name__c;
+            this.isbn = product.Product_ISBN__c ?? product.ISBN__c;
+            this.program = product.Program__c;
+            this.available = (product.Available_Quantity_Calculated__c ?? 0) + savedQuantity;
+        }
+    }
+
+    /** One site (Order_Allocation__c) column. */
+    public class SiteColumn {
+        @AuraEnabled public Id id;
+        @AuraEnabled public String displayName;
+        @AuraEnabled public String status;
+        @AuraEnabled public Boolean editable;
+        @AuraEnabled public Boolean configured;
+        @AuraEnabled public String deliveryServiceLevel;
+        @AuraEnabled public Id addressId;
+        @AuraEnabled public String addressLabel;
+        @AuraEnabled public Id contactId;
+        @AuraEnabled public String contactPhone;
+        @AuraEnabled public Date doNotDeliverBefore;
+        @AuraEnabled public Date blackoutStart;
+        @AuraEnabled public Date blackoutEnd;
+        @AuraEnabled public Date fiscalYearEnd;
+        @AuraEnabled public String roomOfChoice;
+        @AuraEnabled public Decimal floorNumber;
+
+        /**
+         * @param site Queried site with its address and contact
+         */
+        public SiteColumn(Order_Allocation__c site) {
+            this.id = site.Id;
+            this.displayName = String.isBlank(site.Order_Allocation_Display_Name__c) ? site.Name : site.Order_Allocation_Display_Name__c;
+            this.status = portalStatus(site.Status__c);
+            this.editable = site.Order_Allocation_Editable__c;
+            this.configured = site.Shipping_Address__c != null && site.Ship_To_Contact__c != null;
+            this.deliveryServiceLevel = site.Delivery_Service_Level_Type__c;
+            this.addressId = site.Shipping_Address__c;
+            this.addressLabel = site.Shipping_Address__c == null ? null : formatAddress(site.Shipping_Address__r);
+            this.contactId = site.Ship_To_Contact__c;
+            this.contactPhone = site.Ship_To_Contact__r?.Phone;
+            this.doNotDeliverBefore = site.Don_t_Deliver_Before__c;
+            this.blackoutStart = site.Blackout_Start_Date__c;
+            this.blackoutEnd = site.Blackout_End_Date__c;
+            this.fiscalYearEnd = site.Fiscal_Year_Impact__c;
+            this.roomOfChoice = site.Room_of_choice__c;
+            this.floorNumber = site.Deliver_to_floor__c;
+        }
+    }
+
+    /** Quantity of one order line at one site. */
+    public class QuantityCell {
+        @AuraEnabled public Id productId;
+        @AuraEnabled public Id siteId;
+        @AuraEnabled public Decimal quantity;
+
+        /**
+         * @param productId Blanket_Sales_Order_Product__c Id
+         * @param siteId Order_Allocation__c Id
+         * @param quantity Allocated quantity
+         */
+        public QuantityCell(Id productId, Id siteId, Decimal quantity) {
+            this.productId = productId;
+            this.siteId = siteId;
+            this.quantity = quantity;
+        }
+    }
+
+    /** A combobox choice; phone is set for contacts. */
+    public class Option {
+        @AuraEnabled public String value;
+        @AuraEnabled public String label;
+        @AuraEnabled public String phone;
+
+        /**
+         * @param value Record Id
+         * @param label Text shown
+         * @param phone Contact phone, or null
+         */
+        public Option(Id value, String label, String phone) {
+            this.value = value;
+            this.label = label;
+            this.phone = phone;
+        }
+    }
+
+    /** Thrown inside the controller when an order isn't on the user's list. */
+    public class OrderAllocationException extends Exception {}
+}
