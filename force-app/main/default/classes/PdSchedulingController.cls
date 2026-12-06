@@ -1,7 +1,7 @@
 /**
  * PD Scheduling page data for the portal (c/pdSchedulingSessions): the user's PD sessions, the topic
  * choices for Strengthen sessions, the account's addresses (training sites and shipping) and the
- * user's contact details. Read-only for now; saving drafts and requests comes later.
+ * user's contact details and the training contacts they can pick. Read-only for now; saving drafts and requests comes later.
  *
  * Data access runs through PdSchedulingDataService and ShippingAddressDataService, which use the same
  * system-mode scope as the portal flows they replace.
@@ -28,7 +28,7 @@ public with sharing class PdSchedulingController {
 
     /**
      * Everything the PD Scheduling page needs in one call.
-     * @return Sessions, topics, addresses and contact; empty lists when the user has no PD sessions
+     * @return Sessions, topics, addresses, the user's contact and training contacts; empty lists when the user has no PD sessions
      * @throws AuraHandledException with a user-friendly message when loading fails
      * @example
      * PdSchedulingController.Dashboard dashboard = PdSchedulingController.getDashboard();
@@ -54,6 +54,9 @@ public with sharing class PdSchedulingController {
                 dashboard.addresses.add(new AddressOption(address));
             }
             dashboard.contact = new ContactInfo(PdSchedulingDataService.getUserContact());
+            for (Contact contact : PdSchedulingDataService.getTrainingContacts(accountIds)) {
+                dashboard.contacts.add(new ContactOption(contact));
+            }
             return dashboard;
         } catch (Exception error) {
             AuraHandledException auraError = new AuraHandledException(GENERIC_ERROR);
@@ -111,6 +114,7 @@ public with sharing class PdSchedulingController {
         @AuraEnabled public List<TopicOption> topics = new List<TopicOption>();
         @AuraEnabled public List<AddressOption> addresses = new List<AddressOption>();
         @AuraEnabled public ContactInfo contact;
+        @AuraEnabled public List<ContactOption> contacts = new List<ContactOption>();
     }
 
     /** One session card (a PD Service Appointment). */
@@ -204,8 +208,9 @@ public with sharing class PdSchedulingController {
         }
     }
 
-    /** The training contact prefill. */
+    /** The signed-in user's contact: preselects the training contact and prefills the change request. */
     public class ContactInfo {
+        @AuraEnabled public Id id;
         @AuraEnabled public String firstName;
         @AuraEnabled public String lastName;
         @AuraEnabled public String email;
@@ -216,10 +221,31 @@ public with sharing class PdSchedulingController {
          * @param contact The user's contact, or null
          */
         public ContactInfo(Contact contact) {
+            this.id = contact?.Id;
             this.firstName = contact?.FirstName;
             this.lastName = contact?.LastName;
             this.email = contact?.Email;
             this.phone = contact?.Phone;
+        }
+    }
+
+    /** A contact the user can pick as the training contact; email and phone show read-only. */
+    public class ContactOption {
+        @AuraEnabled public Id id;
+        @AuraEnabled public String name;
+        @AuraEnabled public String title;
+        @AuraEnabled public String email;
+        @AuraEnabled public String phone;
+
+        /**
+         * @param contact Queried Contact
+         */
+        public ContactOption(Contact contact) {
+            this.id = contact.Id;
+            this.name = contact.Name;
+            this.title = contact.Title;
+            this.email = contact.Email;
+            this.phone = contact.Phone;
         }
     }
 }

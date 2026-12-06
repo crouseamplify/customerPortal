@@ -141,3 +141,27 @@
 .attendee-count {
     max-width: 12rem;
 }
+
+/* Training contact: hint under the pickers, then the picked contact's email and phone (read-only) */
+.contact-hint {
+    margin: -12px 0 12px;
+}
+
+.contact-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 32px;
+    padding: 10px 12px;
+    border-radius: var(--portal-radius);
+    background: var(--portal-grey-01);
+}
+
+.contact-details dt {
+    font-size: 0.875em;
+    color: var(--portal-text-secondary);
+}
+
+.contact-details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}

@@ -1,7 +1,8 @@
 import { LightningElement, api } from 'lwc';
 
 /**
- * Pick one of the account's addresses, or ask to add a new one. The parent shows the new-address
+ * Pick one of the account's addresses from a dropdown (the street address shows under each name and
+ * under the selection), or ask to add a new one. The parent shows the new-address
  * form (c-portal-address-form) on `addrequest`, adds the result to `addresses` and sets `value`.
  *
  * @example
@@ -25,10 +26,14 @@ export default class PortalAddressPicker extends LightningElement {
         return (this.addresses || []).map((address) => ({
             value: address.id,
             label: address.name || address.street,
-            description: [address.street, [address.city, [address.state, address.postalCode].filter(Boolean).join(' ')].filter(Boolean).join(', ')]
-                .filter(Boolean)
-                .join(', ')
+            description: formatStreetAddress(address)
         }));
+    }
+
+    /** The chosen address, shown under the dropdown since it only displays the name. */
+    get selectedAddress() {
+        const address = (this.addresses || []).find((item) => item.id === this.value);
+        return address ? formatStreetAddress(address) : '';
     }
 
     /**
@@ -41,6 +46,8 @@ export default class PortalAddressPicker extends LightningElement {
     }
 
     handleSelect(event) {
+        // The combobox's change event leaves the component; send only ours.
+        event.stopPropagation();
         this.value = event.detail.value;
         this.dispatchEvent(new CustomEvent('change', { detail: { value: this.value } }));
     }
@@ -48,4 +55,11 @@ export default class PortalAddressPicker extends LightningElement {
     handleAddRequest() {
         this.dispatchEvent(new CustomEvent('addrequest'));
     }
+}
+
+/** "345 Us Route 5, Coventry, Vermont 05825" */
+function formatStreetAddress(address) {
+    return [address.street, [address.city, [address.state, address.postalCode].filter(Boolean).join(' ')].filter(Boolean).join(', ')]
+        .filter(Boolean)
+        .join(', ');
 }

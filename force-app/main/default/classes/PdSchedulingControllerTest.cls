@@ -25,6 +25,8 @@ private class PdSchedulingControllerTest {
     private static final Date COMPLETED_ON = Date.newInstance(2026, 7, 14);
     private static final Integer DRAFT_STEP = 2;
     private static final Integer BULK_COUNT = 251;
+    private static final String PD_CONTACT_TYPE = 'Professional Development Contact';
+    private static final String OTHER_CONTACT_TYPE = 'Principal';
 
     @TestSetup
     static void setupTestData() {
@@ -265,8 +267,75 @@ private class PdSchedulingControllerTest {
         Assert.isFalse(accountIds.contains(null), 'The flow can return an empty contact account, which should be dropped');
     }
 
+    @IsTest
+    static void shouldReturnOnlyActivePdContacts_WhenOnScopeAccount() {
+        Map<String, Id> accountIds = accountIdsByName();
+        insert new List<Contact>{
+            buildContact('Pick', accountIds.get(IN_SCOPE_ACCOUNT), PD_CONTACT_TYPE, 'Active'),
+            buildContact('Inactive', accountIds.get(IN_SCOPE_ACCOUNT), PD_CONTACT_TYPE, 'Inactive'),
+            buildContact('NotPd', accountIds.get(IN_SCOPE_ACCOUNT), OTHER_CONTACT_TYPE, 'Active'),
+            buildContact('OtherAccount', accountIds.get(OTHER_ACCOUNT), PD_CONTACT_TYPE, 'Active')
+        };
+        useScope(IN_SCOPE_ACCOUNT);
+
+        Test.startTest();
+        List<PdSchedulingController.ContactOption> contacts = PdSchedulingController.getDashboard().contacts;
+        Test.stopTest();
+
+        Assert.areEqual(1, contacts.size(), 'Only the active PD contact on the scope account should be offered');
+        Assert.areEqual('Test Pick', contacts[0].name, 'The active PD contact should be offered');
+        Assert.areEqual('pick@example.com', contacts[0].email, 'Email should show read-only');
+        Assert.areEqual('(555) 555-0100', contacts[0].phone, 'Phone should show read-only');
+    }
+
+    @IsTest
+    static void shouldIncludeAffiliatedPdContact_WhenAffiliationIsCurrent() {
+        Map<String, Id> accountIds = accountIdsByName();
+        Contact current = buildContact('Current', accountIds.get(OTHER_ACCOUNT), PD_CONTACT_TYPE, 'Active');
+        Contact former = buildContact('Former', accountIds.get(OTHER_ACCOUNT), PD_CONTACT_TYPE, 'Active');
+        insert new List<Contact>{ current, former };
+        insert new List<Affiliations__c>{
+            buildAffiliation(current.Id, accountIds.get(IN_SCOPE_ACCOUNT), 'Current'),
+            buildAffiliation(former.Id, accountIds.get(IN_SCOPE_ACCOUNT), 'Former')
+        };
+        useScope(IN_SCOPE_ACCOUNT);
+
+        Test.startTest();
+        List<PdSchedulingController.ContactOption> contacts = PdSchedulingController.getDashboard().contacts;
+        Test.stopTest();
+
+        Assert.areEqual(1, contacts.size(), 'Only the current affiliation should add a contact');
+        Assert.areEqual(current.Id, contacts[0].id, 'The contact with the current affiliation should be offered');
+    }
+
+    @IsTest
+    static void shouldReturnNoContacts_WhenUserHasNoAccounts() {
+        Assert.isTrue(PdSchedulingDataService.getTrainingContacts(new Set<Id>()).isEmpty(), 'No accounts means no contacts');
+    }
+
     private static void useScope(String accountName) {
         PdSchedulingDataService.scopeAccountIdsOverride = new Set<Id>{ [SELECT Id FROM Account WHERE Name = :accountName LIMIT 1].Id };
+    }
+
+    private static Map<String, Id> accountIdsByName() {
+        Map<String, Id> accountIds = new Map<String, Id>();
+        for (Account account : [SELECT Id, Name FROM Account WHERE Name IN (:IN_SCOPE_ACCOUNT, :OTHER_ACCOUNT)]) {
+            accountIds.put(account.Name, account.Id);
+        }
+        return accountIds;
+    }
+
+    private static Contact buildContact(String firstName, Id accountId, String contactType, String status) {
+        return new Contact(
+            FirstName = 'Test', LastName = firstName, AccountId = accountId, Contact_Type__c = contactType,
+            Contact_Status__c = status, Email = firstName.toLowerCase() + '@example.com', Phone = '(555) 555-0100'
+        );
+    }
+
+    private static Affiliations__c buildAffiliation(Id contactId, Id accountId, String status) {
+        return new Affiliations__c(
+            Contact__c = contactId, Account__c = accountId, Status__c = status, Primary__c = false
+        );
     }
 
     private static Map<String, PdSchedulingController.SessionRow> sessionsByStatus(PdSchedulingController.Dashboard dashboard) {

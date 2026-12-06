@@ -4,14 +4,11 @@ import {
     ATTENDEE_TYPES,
     CONTACT_ROLES,
     GRADES,
-    PHONE_PATTERN,
-    PHONE_PATTERN_MESSAGE,
     SCHEDULING_STEPS,
     SESSION_CATEGORY,
     SESSION_TIME_BOUNDS,
     TRAINING_LOCATIONS,
     buildDateFields,
-    cleanPhoneInput,
     markDuplicateDates,
     reportFieldsValidity,
     todayIsoDate
@@ -35,6 +32,9 @@ const STEPS = [
     }
 ];
 /** The new-address screen, per address question. */
+/** Contact picker value for someone who isn't in the list. */
+const CONTACT_NOT_LISTED = 'notListed';
+
 const ADD_SCREENS = {
     trainingAddressId: {
         title: 'Add a training site',
@@ -52,7 +52,7 @@ const ADD_SCREENS = {
  * Strengthen sessions also ask for a topic; Launch sessions ask where to ship materials.
  * Mock only: answers are kept in memory by the dashboard, nothing is saved to Salesforce.
  *
- * Open with PdScheduleModal.open({ size: 'medium', label, session, addresses, contact, topics,
+ * Open with PdScheduleModal.open({ size: 'small', label, session, addresses, contact, contacts, topics,
  * answers, startStep, onstepsaved, onaddressadd }).
  *
  * @fires stepsaved - "Save & Continue" or "Submit request" on a valid step. detail: { step, answers, submitted }
@@ -63,11 +63,10 @@ export default class PdScheduleModal extends LightningModal {
     @api session;
     /** The account's addresses. */
     @api addresses = [];
-
-    phonePattern = PHONE_PATTERN;
-    phonePatternMessage = PHONE_PATTERN_MESSAGE;
-    /** Signed-in user, to prefill the training contact. */
+    /** Signed-in user's contact; preselected as the training contact when it's one of the choices. */
     @api contact = {};
+    /** Training contacts to pick from (PdSchedulingController.ContactOption): id, name, title, email, phone. */
+    @api contacts = [];
     /** Topic catalog for this session's product: program → grade band → topics. */
     @api topics = {};
     /** Answers saved so far (resume). */
@@ -102,7 +101,7 @@ export default class PdScheduleModal extends LightningModal {
             attendeeTypes: [],
             grades: [],
             ...saved,
-            contact: { ...this.contact, ...(saved.contact || {}) }
+            contact: { id: this.defaultContactId, role: '', note: '', ...(saved.contact || {}) }
         };
         this.step = Math.min(Math.max(Number(this.startStep) || 1, 1), SCHEDULING_STEPS);
     }
@@ -269,6 +268,44 @@ export default class PdScheduleModal extends LightningModal {
         });
     }
 
+    // ---------- Training contact ----------
+
+    /** The user's own contact when it's one of the choices, so it starts selected. */
+    get defaultContactId() {
+        const ownId = this.contact?.id;
+        return ownId && (this.contacts || []).some((option) => option.id === ownId) ? ownId : '';
+    }
+
+    get contactOptions() {
+        return [
+            ...(this.contacts || []).map((option) => ({ label: option.name, value: option.id, description: option.title })),
+            { label: 'Contact not listed', value: CONTACT_NOT_LISTED, description: 'Add their name, email and phone in the note' }
+        ];
+    }
+
+    /** "Contact not listed" makes the note the only place to name the contact, so it becomes required. */
+    get isContactNotListed() {
+        return this.answers.contact.id === CONTACT_NOT_LISTED;
+    }
+
+    get contactNoteLabel() {
+        return this.isContactNotListed ? 'Who should we contact?' : 'Note about this contact';
+    }
+
+    get contactNotePlaceholder() {
+        return this.isContactNotListed
+            ? 'Their name, email and phone'
+            : 'e.g. a better phone number or email to use for this training';
+    }
+
+    /** The picked contact's read-only details. */
+    get selectedContact() {
+        const picked = (this.contacts || []).find((option) => option.id === this.answers.contact.id);
+        return picked
+            ? { email: picked.email || 'Not on file', phone: picked.phone || 'Not on file' }
+            : null;
+    }
+
     handleValueChange(event) {
         this.setAnswer(event.target.dataset.field, event.detail.value);
     }
@@ -282,9 +319,7 @@ export default class PdScheduleModal extends LightningModal {
     }
 
     handleContactChange(event) {
-        const key = event.target.dataset.contact;
-        const value = key === 'phone' ? cleanPhoneInput(event.target) : event.detail.value;
-        this.setAnswer('contact', { ...this.answers.contact, [key]: value });
+        this.setAnswer('contact', { ...this.answers.contact, [event.target.dataset.contact]: event.detail.value });
     }
 
     handleAddRequest(event) {

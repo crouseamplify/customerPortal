@@ -102,6 +102,7 @@
                         min="1"
                         step="1"
                         value={answers.attendeeCount}
+                        required
                         data-field="attendeeCount"
                         onchange={handleValueChange}
                     ></lightning-input>
@@ -110,6 +111,7 @@
                         label="Type of attendees"
                         options={attendeeTypes}
                         value={answers.attendeeTypes}
+                        required
                         data-field="attendeeTypes"
                         onchange={handleValueChange}
                     ></c-portal-chip-group>
@@ -163,10 +165,15 @@
                 <template lwc:if={isStep3}>
                     <h3 class="section-heading">Training contact</h3>
                     <div class="grid grid_2 question">
-                        <lightning-input label="First name" value={answers.contact.firstName} required data-contact="firstName" onchange={handleContactChange}></lightning-input>
-                        <lightning-input label="Last name" value={answers.contact.lastName} required data-contact="lastName" onchange={handleContactChange}></lightning-input>
-                        <lightning-input type="email" label="Email" value={answers.contact.email} required data-contact="email" onchange={handleContactChange}></lightning-input>
-                        <lightning-input type="tel" label="Phone" value={answers.contact.phone} required pattern={phonePattern} message-when-pattern-mismatch={phonePatternMessage} data-contact="phone" onchange={handleContactChange}></lightning-input>
+                        <lightning-combobox
+                            label="Contact"
+                            placeholder="Select a contact"
+                            options={contactOptions}
+                            value={answers.contact.id}
+                            required
+                            data-contact="id"
+                            onchange={handleContactChange}
+                        ></lightning-combobox>
                         <lightning-combobox
                             label="Role"
                             placeholder="Select"
@@ -177,6 +184,26 @@
                             onchange={handleContactChange}
                         ></lightning-combobox>
                     </div>
+                    <p class="hint contact-hint">Active Professional Development contacts on your accounts. Don’t see who you need? Choose “Contact not listed” and tell us who in the note.</p>
+                    <dl lwc:if={selectedContact} class="contact-details question">
+                        <div>
+                            <dt>Email</dt>
+                            <dd>{selectedContact.email}</dd>
+                        </div>
+                        <div>
+                            <dt>Phone</dt>
+                            <dd>{selectedContact.phone}</dd>
+                        </div>
+                    </dl>
+                    <lightning-textarea
+                        class="question"
+                        label={contactNoteLabel}
+                        placeholder={contactNotePlaceholder}
+                        value={answers.contact.note}
+                        required={isContactNotListed}
+                        data-contact="note"
+                        onchange={handleContactChange}
+                    ></lightning-textarea>
 
                     <template lwc:if={isLaunch}>
                         <h3 class="section-heading">Training materials</h3>

@@ -8,8 +8,8 @@ const LOAD_ERROR = 'We couldn’t load your PD sessions. Refresh the page or con
 
 /**
  * "Your Sessions" section of the PD Scheduling page: tabs with counts (All, To Schedule,
- * Scheduled, Completed) and the session cards in two columns. Sessions, topics, addresses and the
- * training contact come from PdSchedulingController (the user's PD Service Appointments).
+ * Scheduled, Completed) and the session cards in two columns. Sessions, topics, addresses, the
+ * user's contact and the training contact choices come from PdSchedulingController (the user's PD Service Appointments).
  *
  * Cards alternate between the left and right columns (1, 3, 5… left; 2, 4, 6… right), so each
  * column stacks at its own heights, as in the design. In one column, `order` restores the
@@ -24,6 +24,8 @@ export default class PdSchedulingSessions extends LightningElement {
     sessions = [];
     addresses = [];
     contact = {};
+    /** Training contacts the user can pick (PdSchedulingController.ContactOption). */
+    contacts = [];
     /** Topic choices per session topic key: program → grade band → topics. */
     topicsByKey = {};
     activeTab = SESSION_TABS[0].value;
@@ -43,6 +45,7 @@ export default class PdSchedulingSessions extends LightningElement {
             this.sessions = dashboard.sessions.map((session) => ({ ...session }));
             this.addresses = dashboard.addresses;
             this.contact = dashboard.contact || {};
+            this.contacts = dashboard.contacts || [];
             this.topicsByKey = groupTopics(dashboard.topics);
         } catch (error) {
             this.loadError = error?.body?.message || LOAD_ERROR;
@@ -133,11 +136,13 @@ export default class PdSchedulingSessions extends LightningElement {
         }
         const isDraft = session.status === SESSION_STATUS.INCOMPLETE;
         await PdScheduleModal.open({
-            size: 'medium',
+            // Small (about 640px wide at most) matches the 616px demo popup.
+            size: 'small',
             label: `Schedule ${session.title}`,
             session,
             addresses: this.addresses,
             contact: this.contact,
+            contacts: this.contacts,
             topics: this.topicsByKey[session.topicKey] || {},
             savedAnswers: session.answers || {},
             startStep: isDraft ? Math.min(session.step + 1, SCHEDULING_STEPS) : 1,

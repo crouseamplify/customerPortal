@@ -65,7 +65,7 @@
     white-space: pre-line;
 }
 
-@container (max-width: 560px) {
+@container (max-width: 640px) {
     .address-columns {
         grid-template-columns: 1fr;
     }

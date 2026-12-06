@@ -1,13 +1,15 @@
 <template>
     <div class="picker">
-        <c-portal-radio-list
+        <lightning-combobox
             lwc:ref="list"
             label={label}
+            placeholder="Select an address"
             options={addressOptions}
             value={value}
             required={required}
             onchange={handleSelect}
-        ></c-portal-radio-list>
+        ></lightning-combobox>
+        <p lwc:if={selectedAddress} class="selected">{selectedAddress}</p>
         <button type="button" class="add-link" onclick={handleAddRequest}>
             <lightning-icon icon-name="utility:add" size="xx-small" alternative-text=""></lightning-icon>
             Add a new address

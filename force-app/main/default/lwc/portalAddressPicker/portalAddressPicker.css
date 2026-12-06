@@ -8,6 +8,13 @@
     gap: 0.75rem;
 }
 
+/* Street address of the chosen site, tucked under the dropdown */
+.selected {
+    margin: -0.5rem 0 0;
+    font-size: 0.875rem;
+    color: var(--portal-text-secondary, #444c63);
+}
+
 .add-link {
     display: inline-flex;
     align-self: flex-start;

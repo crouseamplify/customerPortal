@@ -16,6 +16,9 @@ public without sharing class PdSchedulingDataService {
     private static final String SERVICE_TYPE_PD = 'PD';
     private static final Integer MAX_SESSIONS = 500;
     private static final Integer MAX_TOPICS = 2000;
+    private static final Integer MAX_CONTACTS = 1000;
+    private static final String CONTACT_STATUS_ACTIVE = 'Active';
+    private static final String AFFILIATION_STATUS_CURRENT = 'Current';
     /** Work order and line item statuses that end scheduling, as in PD_Request_New_Customer_Portal_Input. */
     private static final Set<String> ENDED_STATUSES = new Set<String>{ 'Expired', 'Closed' };
 
@@ -119,12 +122,47 @@ public without sharing class PdSchedulingDataService {
     }
 
     /**
+     * Active Professional Development contacts the user can pick as a training contact: contacts on the
+     * scope accounts or with a current (non-primary) affiliation to them, whose Contact Type includes
+     * Professional Development Contact.
+     * @param accountIds Accounts in the user's scope
+     * @return Contacts ordered by last and first name
+     */
+    public static List<Contact> getTrainingContacts(Set<Id> accountIds) {
+        if (accountIds == null || accountIds.isEmpty()) {
+            return new List<Contact>();
+        }
+        Set<Id> affiliatedContactIds = new Set<Id>();
+        for (Affiliations__c affiliation : [
+            SELECT Contact__c
+            FROM Affiliations__c
+            WHERE Account__c IN :accountIds
+                AND Status__c = :AFFILIATION_STATUS_CURRENT
+                AND Primary__c = false
+            WITH SYSTEM_MODE
+            LIMIT :MAX_CONTACTS
+        ]) {
+            affiliatedContactIds.add(affiliation.Contact__c);
+        }
+        return [
+            SELECT Id, Name, Title, Email, Phone
+            FROM Contact
+            WHERE Contact_Status__c = :CONTACT_STATUS_ACTIVE
+                AND Contact_Type__c INCLUDES ('Professional Development Contact')
+                AND (AccountId IN :accountIds OR Id IN :affiliatedContactIds)
+            WITH SYSTEM_MODE
+            ORDER BY LastName, FirstName, Id
+            LIMIT :MAX_CONTACTS
+        ];
+    }
+
+    /**
      * The running user's contact, used to prefill the training contact.
      * @return The contact, or null for users without one
      */
     public static Contact getUserContact() {
         List<User> users = [
-            SELECT Contact.FirstName, Contact.LastName, Contact.Email, Contact.Phone
+            SELECT Contact.Id, Contact.FirstName, Contact.LastName, Contact.Email, Contact.Phone
             FROM User
             WHERE Id = :UserInfo.getUserId()
             WITH SYSTEM_MODE
