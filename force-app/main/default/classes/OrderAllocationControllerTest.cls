@@ -312,6 +312,42 @@ private class OrderAllocationControllerTest {
         Assert.areEqual('Main Office — 1000 Broadway, Oakland, CA 94607', detail.shippingAddresses[0].label, 'Address is formatted');
     }
 
+    @IsTest
+    static void shouldBeShipped_WhenSubmittedRequestHasShipmentLink() {
+        Assert.isTrue(OrderAllocationController.isShipped('Sync Completed', 'link', '0426179559435853110605'),
+            'A submitted request with a shipment link has shipped');
+    }
+
+    @IsTest
+    static void shouldNotBeShipped_WhenRequestOpen() {
+        Assert.isFalse(OrderAllocationController.isShipped('Open', 'link', '0426179559435853110605'),
+            'Open requests are still being allocated');
+    }
+
+    @IsTest
+    static void shouldNotBeShipped_WhenNoShipmentLink() {
+        Assert.isFalse(OrderAllocationController.isShipped('Submitted', '', '0426179559435853110605'),
+            'No shipment link (not Closed Won, or Depo) means not shipped');
+    }
+
+    @IsTest
+    static void shouldNotBeShipped_WhenNoRequest() {
+        Assert.isFalse(OrderAllocationController.isShipped(null, 'link', '0426179559435853110605'),
+            'Orders without a request are not started');
+    }
+
+    @IsTest
+    static void shouldListFullyShippedOrders_WhenLoadingOrders() {
+        useDistrictAccount();
+        update new Blanket_Sales_Orders__c(Id = orderId(PQ_PROCESSING), Status__c = 'Fully Shipped');
+
+        Test.startTest();
+        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null);
+        Test.stopTest();
+
+        findOrder(orders, PQ_PROCESSING);
+    }
+
     private static User createStandardUser() {
         Profile standardProfile = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
         String unique = String.valueOf(Crypto.getRandomInteger()).replace('-', '');

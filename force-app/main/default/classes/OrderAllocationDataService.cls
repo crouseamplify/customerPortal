@@ -13,7 +13,7 @@ public without sharing class OrderAllocationDataService {
     private static final String REQUEST_STATUS_CANCELLED = 'Cancelled';
     private static final String SITE_STATUS_CANCELLED = 'Cancelled';
     private static final String VISIBILITY_HIDDEN = 'Hidden';
-    private static final Set<String> HIDDEN_ORDER_STATUSES = new Set<String>{ 'Closed', 'Cancelled', 'Fully Shipped' };
+    private static final Set<String> HIDDEN_ORDER_STATUSES = new Set<String>{ 'Closed', 'Cancelled' };
     private static final Set<String> HIDDEN_SYNC_STATUSES = new Set<String>{
         'Error - Product ID', 'Error - Account Name', 'Error - Account & Product'
     };
@@ -61,6 +61,7 @@ public without sharing class OrderAllocationDataService {
         return [
             SELECT Id, PQ_Number__c, PO_Number__c, Customer_Quote_Number__c, Program__c, Order_End_Date__c,
                 Delivery_Service_Level__c, Multi_Year__c, Total_Number_of_Years__c, Current_Year__c,
+                Shipment_Status__c, Opportunity_Name__r.Customer_Portal_Quote_Token__c,
                 (SELECT Id, Status__c FROM Order_Allocation_Requests__r
                     WHERE Status__c != :REQUEST_STATUS_CANCELLED ORDER BY CreatedDate DESC, Id DESC LIMIT 1)
             FROM Blanket_Sales_Orders__c

@@ -1,0 +1,304 @@
+<template>
+    <div class="ss">
+        <template lwc:if={isLoading}>
+            <div class="load-spinner">
+                <lightning-spinner alternative-text="Loading shipment status" size="small"></lightning-spinner>
+            </div>
+        </template>
+
+        <template lwc:if={loadError}>
+            <h1 class="page-title">Shipment status</h1>
+            <div class="message" role="alert">{loadError}</div>
+        </template>
+
+        <template lwc:if={isNotFound}>
+            <h1 class="page-title">Shipment status</h1>
+            <div class="empty">
+                <lightning-icon icon-name="utility:search" size="medium" alternative-text=""></lightning-icon>
+                <h2 class="empty__title">We couldn’t find this order</h2>
+                <p class="empty__text">Check that you opened the full link from your order email. For questions about your order,
+                    <a href="https://service.amplify.com/support" target="_blank" rel="noopener">contact the customer care team</a>.</p>
+            </div>
+        </template>
+
+        <template lwc:if={isFound}>
+            <!-- Header: title and order summary -->
+            <header class="head">
+                <h1 class="page-title head__title">Shipment status</h1>
+                <div class="sum"><span class="sum__label">Quote number</span><span class="sum__value">{quoteNumber}</span></div>
+                <div class="sum"><span class="sum__label">Account</span><span class="sum__value">{accountName}</span></div>
+                <div class="sum"><span class="sum__label">Customer PO</span><span class="sum__value">{customerPo}</span></div>
+                <div class="sum"><span class="sum__label">Delivery locations</span><span class="sum__value">{locationCount}</span></div>
+                <div class="sum sum_right"><span class="sum__label">Data last updated</span><span class="sum__value">{lastUpdated}</span></div>
+            </header>
+
+            <!-- Notes (collapsed) -->
+            <div class="notes">
+                <details class="note">
+                    <summary>
+                        <lightning-icon icon-name="utility:info" size="x-small" class="note__icon" alternative-text=""></lightning-icon>
+                        <b>Check each delivery within 60 days</b>
+                        <span class="note__hint">Show</span>
+                    </summary>
+                    <div class="note__body">
+                        <p>If anything is missing, damaged or misprinted, contact
+                            <a href="https://service.amplify.com/support" target="_blank" rel="noopener">the customer care team</a> and include:</p>
+                        <ul class="note__list">
+                            <li>Your quote number</li>
+                            <li>The product name(s) and quantities that are missing, damaged or misprinted</li>
+                            <li>Your school contact name and email address</li>
+                        </ul>
+                    </div>
+                </details>
+                <details class="note">
+                    <summary>
+                        <lightning-icon icon-name="utility:info" size="x-small" class="note__icon" alternative-text=""></lightning-icon>
+                        <b>Order updates (2)</b>
+                        <span class="note__hint">Show</span>
+                    </summary>
+                    <div class="note__body">
+                        <p>As of September 25, 2025, Amplify Desmos Math CCSS Grades 1 and 2 Teacher Editions ship in a new
+                            four-book format. It’s the same content, reconfigured into smaller volumes that are easier to use every day.</p>
+                        <p>We’re adding more reliable delivery windows to this page. Your materials are on track and will arrive
+                            as planned. No action needed.</p>
+                    </div>
+                </details>
+            </div>
+
+            <template lwc:if={hasNoDeliveries}>
+                <!-- Empty state, styled like the Shipping Addresses empty state -->
+                <div class="empty">
+                    <lightning-icon icon-name="utility:package" size="medium" alternative-text=""></lightning-icon>
+                    <h2 class="empty__title">No shipment information yet</h2>
+                    <p class="empty__text">We’ll show deliveries here as soon as your order is being prepared.</p>
+                </div>
+            </template>
+
+            <template lwc:if={hasDeliveries}>
+                <!-- Status tiles: click to filter -->
+                <div class="tiles">
+                    <template for:each={tiles} for:item="tile">
+                        <button key={tile.status} type="button" class={tile.tileClass} data-status={tile.status}
+                                aria-pressed={tile.pressed} onclick={handleStatusFilter}>
+                            <span class="tile__label">{tile.status}</span>
+                            <span class="tile__count">{tile.count}</span>
+                            <span class="tile__detail">{tile.detail}</span>
+                        </button>
+                    </template>
+                </div>
+
+                <!-- Units by status -->
+                <div class="bar" role="img" aria-label={deliveredSummary}>
+                    <template for:each={barSegments} for:item="segment">
+                        <i key={segment.status} class={segment.segmentClass} style={segment.style}></i>
+                    </template>
+                </div>
+                <div class="legend">
+                    <span><b>{deliveredSummary}</b></span>
+                    <template for:each={legend} for:item="item">
+                        <span key={item.status}><i class={item.dotClass}></i>{item.label}</span>
+                    </template>
+                </div>
+
+                <!-- Search, status chips, count -->
+                <div class="toolbar">
+                    <lightning-input class="toolbar__search" type="search" label="Search deliveries" variant="label-hidden"
+                                     placeholder="Search products, ISBN or tracking number" value={searchTerm}
+                                     onchange={handleSearch}></lightning-input>
+                    <div class="chips" role="group" aria-label="Filter by status">
+                        <template for:each={chips} for:item="chip">
+                            <button key={chip.key} type="button" class={chip.chipClass} data-status={chip.value}
+                                    aria-pressed={chip.pressed} onclick={handleStatusFilter}>
+                                {chip.label}<b>{chip.count}</b>
+                            </button>
+                        </template>
+                    </div>
+                    <span class="toolbar__count">{locationCountLabel}</span>
+                </div>
+
+                <!-- Narrow screens: location dropdown instead of the list -->
+                <div class="mobile-location">
+                    <lightning-combobox label="Delivery location" options={locationOptions} value={selectedLocationValue}
+                                        onchange={handleLocationSelectChange}></lightning-combobox>
+                </div>
+
+                <div class="split">
+                    <!-- Location list -->
+                    <nav class="rail" aria-label="Delivery locations">
+                        <div class="rail__heading">Delivery locations</div>
+                        <template lwc:if={showLocationFind}>
+                            <lightning-input class="rail__find" type="search" label="Find a location" variant="label-hidden"
+                                             placeholder="Find a location" value={locationFind}
+                                             onchange={handleLocationFind}></lightning-input>
+                        </template>
+                        <div class="rail__list">
+                            <button type="button" class={allLocationsClass} data-index="-1" aria-current={allLocationsCurrent}
+                                    onclick={handleSelectLocation}>
+                                <span class="rail-item__name">All locations</span>
+                                <span class="rail-item__pills"><span>{allLocationsSummary}</span></span>
+                            </button>
+                            <template for:each={railItems} for:item="item">
+                                <button key={item.index} type="button" class={item.itemClass} data-index={item.index}
+                                        aria-current={item.current} onclick={handleSelectLocation}>
+                                    <span class="rail-item__name">{item.name}</span>
+                                    <span class="rail-item__pills">
+                                        <template for:each={item.pills} for:item="pill">
+                                            <span key={pill.status}><i class={pill.dotClass}></i>{pill.label}</span>
+                                        </template>
+                                    </span>
+                                </button>
+                            </template>
+                            <template lwc:if={hasNoRailMatches}>
+                                <p class="rail__empty">No locations match.</p>
+                            </template>
+                        </div>
+                    </nav>
+
+                    <section class="main" aria-live="polite">
+                        <!-- All locations -->
+                        <template lwc:if={showOverview}>
+                            <table class="overview">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Location</th>
+                                        <th scope="col" class="c">Preparing</th>
+                                        <th scope="col" class="c">Shipped</th>
+                                        <th scope="col" class="c">Delivered</th>
+                                        <th scope="col" class="c">Units</th>
+                                        <th scope="col"><span class="slds-assistive-text">Open</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template for:each={overviewRows} for:item="row">
+                                        <tr key={row.index} class="overview__row" data-index={row.index} tabindex="0"
+                                            aria-label={row.openLabel} onclick={handleSelectLocation} onkeydown={handleOverviewKeydown}>
+                                            <td>
+                                                <b>{row.name}</b>
+                                                <div class="overview__city">{row.cityLine}</div>
+                                            </td>
+                                            <template for:each={row.cells} for:item="cell">
+                                                <td key={cell.status} class="c">
+                                                    <template lwc:if={cell.hasCount}><span class={cell.pillClass}>{cell.count}</span></template>
+                                                    <template lwc:else><span class="zero">–</span></template>
+                                                </td>
+                                            </template>
+                                            <td class="c">{row.units}</td>
+                                            <td class="c overview__chevron">
+                                                <lightning-icon icon-name="utility:chevronright" size="x-small" alternative-text=""></lightning-icon>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </template>
+
+                        <template lwc:if={showNoMatches}>
+                            <div class="no-match">
+                                <p><b>No deliveries match your search.</b></p>
+                                <p>Try a different product, ISBN or tracking number, or clear the filters.</p>
+                            </div>
+                        </template>
+
+                        <template lwc:if={showLocationEmpty}>
+                            <div class="no-match">
+                                <p><b>Nothing to show at {selected.name} with these filters.</b></p>
+                                <p>Clear the search or status filter to see all of its deliveries.</p>
+                            </div>
+                        </template>
+
+                        <!-- One location -->
+                        <template lwc:if={showLocation}>
+                            <div class="location">
+                                <h2 class="location__name">{selected.name}</h2>
+                                <div class="location__field"><b>Deliver to</b>{selected.street}<br>{selected.zipLine}</div>
+                                <div class="location__field"><b>Contact</b>{selected.contact}</div>
+                            </div>
+
+                            <template for:each={selectedCards} for:item="card">
+                                <article key={card.key} class={card.cardClass}>
+                                    <header class="card__header">
+                                        <div class="card__heading">
+                                            <div class="card__kicker">{card.kicker}</div>
+                                            <template lwc:if={card.isShipment}>
+                                                <h3 class="card__title">
+                                                    Tracking number <code>{card.trackingNumber}</code>
+                                                    <button type="button" class="copy-button" title="Copy tracking number"
+                                                            aria-label={card.copyLabel} data-tracking={card.trackingNumber}
+                                                            onclick={handleCopyTracking}>
+                                                        <lightning-icon icon-name="utility:copy" size="x-small" alternative-text=""></lightning-icon>
+                                                    </button>
+                                                </h3>
+                                            </template>
+                                            <template lwc:else>
+                                                <h3 class="card__title">{card.heading}</h3>
+                                            </template>
+                                        </div>
+                                        <span class={card.badgeClass}>{card.status}</span>
+                                    </header>
+
+                                    <div class="card__meta">
+                                        <template lwc:if={card.isShipment}>
+                                            <span><b>Carrier</b> {card.carrierLabel}</span>
+                                            <span><b>Shipped</b> {card.shipDateLabel}</span>
+                                            <template lwc:if={card.deliveredDateLabel}>
+                                                <span><b>Delivered</b> {card.deliveredDateLabel}</span>
+                                            </template>
+                                        </template>
+                                        <template lwc:elseif={card.hasEstimate}>
+                                            <span><b>Expected</b> {card.expected}</span>
+                                        </template>
+                                        <template lwc:else>
+                                            <span class="muted">We’ll update this page as soon as a delivery date is confirmed.</span>
+                                        </template>
+                                    </div>
+
+                                    <ol class="steps" aria-label="Progress">
+                                        <template for:each={card.steps} for:item="step">
+                                            <li key={step.name} class={step.stepClass} aria-current={step.current}>{step.name}</li>
+                                        </template>
+                                    </ol>
+
+                                    <template lwc:if={card.trackingUrl}>
+                                        <div class="card__actions">
+                                            <a class="btn btn_primary" href={card.trackingUrl} target="_blank" rel="noopener"
+                                               aria-label={card.trackLabel}>
+                                                <lightning-icon icon-name="utility:new_window" size="xx-small" class="btn__icon" alternative-text=""></lightning-icon>
+                                                Track shipment
+                                            </a>
+                                        </div>
+                                    </template>
+
+                                    <table class="lines">
+                                        <thead>
+                                            <tr><th scope="col" class="lines__isbn">ISBN</th><th scope="col">Product</th><th scope="col" class="q">Qty</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            <template for:each={card.shownLines} for:item="line">
+                                                <tr key={line.key}>
+                                                    <td class="lines__isbn">{line.isbn}</td>
+                                                    <td>{line.product}</td>
+                                                    <td class="q">{line.quantityLabel}</td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                        <tfoot>
+                                            <tr><td colspan="2">{card.itemsLabel}</td><td class="q">{card.unitsLabel}</td></tr>
+                                        </tfoot>
+                                    </table>
+                                    <template lwc:if={card.hasMore}>
+                                        <button type="button" class="link-button more-button" data-key={card.key}
+                                                aria-expanded={card.expandedState} onclick={handleToggleLines}>{card.moreLabel}</button>
+                                    </template>
+                                </article>
+                            </template>
+                        </template>
+                    </section>
+                </div>
+            </template>
+        </template>
+
+        <template lwc:if={toastMessage}>
+            <div class="toast" role="status">{toastMessage}</div>
+        </template>
+    </div>
+</template>

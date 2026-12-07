@@ -22,3 +22,21 @@ Seeded 2026-12-06 for test user Courtney Ortega (`005AK000008yTAeYAM`, contact a
 - **Order lines:** the 83 lines on 240410-351561, 250818-464814 and 240807-383273 had Remaining_Quantity__c = 0 (fully shipped). It was set to Quantity__c so the grid's Remaining > 0 filter shows them.
 
 Ship-to contacts and addresses on the moved sites still belong to their original accounts. The grid adds a site's current contact and address to the choices, so they still show.
+
+## Shipment Status Page data (seeded 2026-12-07)
+
+Copied from Staging opportunity `006PD00000JEdhhYAD` (MI - Flushing CSD - CKLA, PQ 250812-462541) onto the Processing order's opportunity `006AK00000LJhrZYAT` (Quote_Number__c **PQ 261106-585559**, account Learn Chtr Sch Romano Butler). Lookups to the opportunity, account and BSO point at custportal records; products were matched by ISBN (all 57 matched).
+
+| Object | Inserted |
+|---|---|
+| Fulfillment_Sales_Order__c | 15 |
+| Fulfillment_Sales_Order_Item__c | 351 |
+| Order_Fulfillment__c | 6 |
+| Order_Fulfillment_Items__c | 97 |
+| Tracking_Information__c | 97 |
+
+Every inserted Id is in `ssp-seed-created-ids.json` (delete in reverse order to undo). One change after the copy: Order_Fulfillment__c `aA2AK0000004Coz0AE` (ECC- DK) Overall_Shipment_Status__c Delivered → In Transit, so one location has a Shipped (not yet delivered) shipment.
+
+What the page shows: 14 locations, 23 deliveries — items in preparation (estimated 9/24/2026 – 10/9/2026, or date pending), 5 delivered shipments and 1 shipped (ECC- DK), all UPS GROUND.
+
+Link: `/shipment-status?token=<Opportunity.Customer_Portal_Quote_Token__c>`. The token formula changes with the time, but every version decodes to the same quote number; `0426179559435853110605` is one that works. No `Integration_Data_Sync__c` record exists in custportal, so "Data last updated" shows "—".

@@ -4,6 +4,7 @@ import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import { PHONE_PATTERN, PHONE_PATTERN_MESSAGE, cleanPhoneInput } from 'c/pdSchedulingUtils';
 import getOrders from '@salesforce/apex/OrderAllocationController.getOrders';
 import getOrderDetail from '@salesforce/apex/OrderAllocationController.getOrderDetail';
+import basePath from '@salesforce/community/basePath';
 
 const LOAD_ERROR = 'We couldn’t load your orders. Refresh the page or contact Support.';
 const DETAIL_ERROR = 'We couldn’t load this order. Go back to your orders and try again.';
@@ -19,6 +20,7 @@ const STATUS_BADGE_CLASSES = {
     'New':         'status-badge status-new',
     'Processing':  'status-badge status-submitted',
     'Not started': 'status-badge status-default',
+    'Shipped':     'status-badge status-confirmed',
 };
 
 // Program chips are tinted by subject, like the site's Literacy / Math / Science chips.
@@ -252,6 +254,11 @@ export default class OrderAllocationManager extends LightningElement {
                 statusBadgeClass: this.getStatusBadgeClass(order.allocationStatus),
                 orderEndDateLabel: formatUsDate(order.orderEndDate) || NOT_SET,
                 manageLabel: `Manage order ${order.pqNumber}`,
+                // Shipped orders link to the Shipment Status Page (same link as the order emails and flows)
+                trackUrl: order.shipmentToken
+                    ? `${basePath || ''}/shipment-status?token=${encodeURIComponent(order.shipmentToken)}`
+                    : null,
+                trackLabel: `Track shipment for order ${order.pqNumber}`,
             }));
             this.initializeBsoGroups();
         } catch (error) {

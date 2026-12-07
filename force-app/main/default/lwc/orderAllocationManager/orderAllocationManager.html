@@ -21,7 +21,12 @@
                 </div>
             </template>
             <template lwc:elseif={hasNoOrders}>
-                <div class="load-message">You don’t have any orders to allocate right now.</div>
+                <!-- Empty state, styled like the Shipping Addresses empty state -->
+                <div class="empty">
+                    <lightning-icon icon-name="utility:package" size="medium" alternative-text=""></lightning-icon>
+                    <h2 class="empty__title">No orders yet</h2>
+                    <p class="empty__text">When you have an order ready to allocate, it will show up here.</p>
+                </div>
             </template>
 
             <!-- Orders by program, styled like the site's "Programs at a glance" table -->
@@ -73,13 +78,22 @@
                                             <span class={order.statusBadgeClass}>{order.allocationStatus}</span>
                                         </td>
                                         <td class="col-action">
-                                            <button type="button"
-                                                    class="plain-button"
-                                                    data-id={order.id}
-                                                    aria-label={order.manageLabel}
-                                                    onclick={handleSelectBso}>
-                                                Manage order
-                                            </button>
+                                            <template lwc:if={order.trackUrl}>
+                                                <a class="plain-button plain-button_link"
+                                                   href={order.trackUrl}
+                                                   aria-label={order.trackLabel}>
+                                                    Track Shipment
+                                                </a>
+                                            </template>
+                                            <template lwc:else>
+                                                <button type="button"
+                                                        class="plain-button"
+                                                        data-id={order.id}
+                                                        aria-label={order.manageLabel}
+                                                        onclick={handleSelectBso}>
+                                                    Manage order
+                                                </button>
+                                            </template>
                                         </td>
                                     </tr>
                                 </template>

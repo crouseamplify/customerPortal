@@ -13,6 +13,8 @@ public with sharing class OrderAllocationController {
     private static final String LOAD_ORDER_ERROR = 'We couldn’t load this order. Go back to your orders and try again.';
     private static final String STATUS_NOT_STARTED = 'Not started';
     private static final String STATUS_PROCESSING = 'Processing';
+    private static final String STATUS_SHIPPED = 'Shipped';
+    private static final String REQUEST_STATUS_CANCELLED = 'Cancelled';
     private static final String REQUEST_STATUS_OPEN = 'Open';
     /** Statuses the portal shows as-is; any other request or site status shows as Processing. */
     private static final Set<String> SHOWN_STATUSES = new Set<String>{
@@ -164,6 +166,16 @@ public with sharing class OrderAllocationController {
         return SHOWN_STATUSES.contains(status) ? status : STATUS_PROCESSING;
     }
 
+    /**
+     * As in the order-allocation-demo: a submitted request (not Open or Cancelled) on an order with a shipment
+     * status link (BSO.Shipment_Status__c, set for Closed Won, non-Depo orders) has shipped.
+     */
+    @TestVisible
+    private static Boolean isShipped(String requestStatus, String shipmentStatusLink, String token) {
+        Boolean submitted = requestStatus != null && requestStatus != REQUEST_STATUS_OPEN && requestStatus != REQUEST_STATUS_CANCELLED;
+        return submitted && String.isNotBlank(shipmentStatusLink) && String.isNotBlank(token);
+    }
+
     private static AuraHandledException newAuraException(String message, Exception cause) {
         AuraHandledException auraException = new AuraHandledException(message);
         auraException.setMessage(message);
@@ -180,6 +192,8 @@ public with sharing class OrderAllocationController {
         @AuraEnabled public String program;
         @AuraEnabled public Date orderEndDate;
         @AuraEnabled public String allocationStatus;
+        /** Quote token for the Shipment Status Page link; set only when the order shows as Shipped. */
+        @AuraEnabled public String shipmentToken;
 
         /**
          * @param order Queried order with its latest request
@@ -191,7 +205,14 @@ public with sharing class OrderAllocationController {
             this.poNumber = order.PO_Number__c;
             this.program = order.Program__c;
             this.orderEndDate = order.Order_End_Date__c;
-            this.allocationStatus = portalStatus(latestRequest(order)?.Status__c);
+            String requestStatus = latestRequest(order)?.Status__c;
+            String token = order.Opportunity_Name__r?.Customer_Portal_Quote_Token__c;
+            if (isShipped(requestStatus, order.Shipment_Status__c, token)) {
+                this.allocationStatus = STATUS_SHIPPED;
+                this.shipmentToken = token;
+            } else {
+                this.allocationStatus = portalStatus(requestStatus);
+            }
         }
     }
 
