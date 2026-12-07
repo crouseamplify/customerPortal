@@ -330,7 +330,7 @@
                                                         class="site-name-btn"
                                                         data-id={site.id}
                                                         onclick={handleSiteClick}
-                                                        title="Configure site details">
+                                                        title={site.detailsTitle}>
                                                         {site.displayName}
                                                     </button>
                                                     <template lwc:if={site.confirmed}>
@@ -356,7 +356,7 @@
                                                         icon-name="utility:settings"
                                                         variant="bare"
                                                         size="small"
-                                                        title="Configure site details"
+                                                        title={site.detailsTitle}
                                                         data-id={site.id}
                                                         onclick={handleSiteClick}>
                                                     </lightning-button-icon>
@@ -553,6 +553,7 @@
                             <div class="drawer-section">
                                 <div class="drawer-field">
                                     <lightning-input
+                                        disabled={isActiveSiteReadOnly}
                                         label="Display Name"
                                         required
                                         value={activeSite.displayName}
@@ -564,6 +565,7 @@
                                 </div>
                                 <div class="drawer-field">
                                     <lightning-combobox
+                                        disabled={isActiveSiteReadOnly}
                                         label="Shipping Address"
                                         required
                                         placeholder="Select a shipping address..."
@@ -589,6 +591,7 @@
                                 <h4 class="drawer-section-title">Delivery Contact</h4>
                                 <div class="drawer-field">
                                     <lightning-combobox
+                                        disabled={isActiveSiteReadOnly}
                                         label="Ship To Contact"
                                         required
                                         placeholder="Select a contact..."
@@ -599,6 +602,7 @@
                                 </div>
                                 <div class="drawer-field">
                                     <lightning-input
+                                        disabled={isActiveSiteReadOnly}
                                         type="tel"
                                         label="Phone"
                                         value={activeSite.contactPhone}
@@ -617,6 +621,7 @@
                                 <p class="drawer-section-hint">Enter a date if delivery should not begin before a specific date.</p>
                                 <div class="drawer-field">
                                     <lightning-input
+                                        disabled={isActiveSiteReadOnly}
                                         type="date"
                                         label="Do Not Deliver Before"
                                         value={activeSite.doNotDeliverBefore}
@@ -634,6 +639,7 @@
                                 <p class="drawer-section-hint">Enter up to 7 consecutive unavailable dates. US holidays are automatically excluded.</p>
                                 <div class="drawer-field">
                                     <lightning-input
+                                        disabled={isActiveSiteReadOnly}
                                         type="date"
                                         label="Blackout Start Date"
                                         value={activeSite.blackoutStart}
@@ -645,6 +651,7 @@
                                 </div>
                                 <div class="drawer-field">
                                     <lightning-input
+                                        disabled={isActiveSiteReadOnly}
                                         type="date"
                                         label="Blackout End Date"
                                         value={activeSite.blackoutEnd}
@@ -662,6 +669,7 @@
                                 <p class="drawer-section-hint">If this delivery must be confirmed within your fiscal year, provide the fiscal year end date.</p>
                                 <div class="drawer-field">
                                     <lightning-input
+                                        disabled={isActiveSiteReadOnly}
                                         type="date"
                                         label="Fiscal Year End Date"
                                         value={activeSite.fiscalYearEnd}
@@ -679,6 +687,7 @@
                                 <p class="drawer-section-hint">Your delivery service includes delivery to a room of your choice within your delivery location. Please specify the delivery room here.</p>
                                 <div class="drawer-field">
                                     <lightning-input
+                                        disabled={isActiveSiteReadOnly}
                                         label="Room Name"
                                         value={activeSite.roomOfChoice}
                                         placeholder="e.g., Library, Room 204"
@@ -695,6 +704,7 @@
                                 <p class="drawer-section-hint">Does access to your room require use of one or more flights of stairs (with no elevator available)? If so, please specify the floor.</p>
                                 <div class="drawer-field">
                                     <lightning-input
+                                        disabled={isActiveSiteReadOnly}
                                         type="number"
                                         label="Floor Number"
                                         value={activeSite.floorNumber}
@@ -711,8 +721,10 @@
 
                             <!-- Like the portal popups' footer: Cancel (Back style) left, Save (Done style) right -->
                             <div class="drawer-actions">
-                                <button type="button" class="btn btn_ghost" onclick={handleCloseDrawer}>Cancel</button>
-                                <button type="button" class="btn btn_primary" disabled={isSaving} onclick={handleSaveDrawer}>{saveSiteLabel}</button>
+                                <button type="button" class="btn btn_ghost" onclick={handleCloseDrawer}>{closeDrawerLabel}</button>
+                                <template lwc:if={isActiveSiteEditable}>
+                                    <button type="button" class="btn btn_primary" disabled={isSaving} onclick={handleSaveDrawer}>{saveSiteLabel}</button>
+                                </template>
                             </div>
 
                         </div>

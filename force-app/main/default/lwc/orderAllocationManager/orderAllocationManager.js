@@ -287,6 +287,12 @@ export default class OrderAllocationManager extends LightningElement {
             // Adding or removing sites changes the table's width (and the product column) without resizing the container.
             this.tableResizeObserver.observe(table);
         }
+        const productHeader = container.querySelector('.th-freeze-1');
+        if (productHeader) {
+            // The product column can also narrow while the table keeps its width (a site added to a table that
+            // still fits), so watch the column itself or the frozen columns keep a stale offset.
+            this.tableResizeObserver.observe(productHeader);
+        }
     }
 
     /**
@@ -359,6 +365,8 @@ export default class OrderAllocationManager extends LightningElement {
         this.products = detail.products.map((product) => ({ ...product, isbn: product.isbn || null, program: product.program || 'Other' }));
         this.sites = detail.sites.map((site) => ({
             ...site,
+            // A read-only order (submitted, or locked by Amplify) makes every site read-only
+            editable: site.editable && detail.canEdit,
             contactPhone: site.contactPhone || '',
             doNotDeliverBefore: site.doNotDeliverBefore || '',
             blackoutStart: site.blackoutStart || '',
@@ -602,6 +610,7 @@ export default class OrderAllocationManager extends LightningElement {
         return this.sites.map(site => ({
             ...site,
             notConfirmed: !site.confirmed,
+            detailsTitle: site.editable ? 'Configure site details' : 'View site details',
             statusBadgeClass: this.getStatusBadgeClass(site.status),
             thClass: `site-th${this.activeSite && this.activeSite.id === site.id ? ' site-th-active' : ''}`,
         }));
@@ -1118,7 +1127,7 @@ export default class OrderAllocationManager extends LightningElement {
             '.site-sheet lightning-input:not([data-date]), .site-sheet lightning-combobox'
         )];
         const othersValid = otherFields.map((field) => field.reportValidity()).every(Boolean);
-        if (!datesValid || !othersValid || this.isSaving) {
+        if (!datesValid || !othersValid || this.isSaving || this.isActiveSiteReadOnly) {
             return;
         }
         const site = this.activeSite;
@@ -1287,6 +1296,19 @@ export default class OrderAllocationManager extends LightningElement {
 
     get hasSubmitProblems() {
         return this.submitProblems.length > 0;
+    }
+
+    /** Site Details is view-only for sites that can't change (read-only order or a site already processed). */
+    get isActiveSiteEditable() {
+        return Boolean(this.activeSite?.editable);
+    }
+
+    get isActiveSiteReadOnly() {
+        return !this.isActiveSiteEditable;
+    }
+
+    get closeDrawerLabel() {
+        return this.isActiveSiteEditable ? 'Cancel' : 'Close';
     }
 
     get saveSiteLabel() {
