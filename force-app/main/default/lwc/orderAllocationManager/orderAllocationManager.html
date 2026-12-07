@@ -5,9 +5,9 @@
          ============================================================ -->
     <template lwc:if={isListView}>
         <div class="oam-container">
-            <div class="oam-page-header oam-page-header_plain">
-                <h1 class="page-title">Manage Orders</h1>
-                <p class="slds-text-body_regular slds-m-top_x-small">
+            <div class="oam-page-header">
+                <h2 class="page-title">Manage orders</h2>
+                <p class="page-description">
                     Select an Amplify Price Quote to view and manage your allocation quantities.
                 </p>
             </div>
@@ -15,6 +15,10 @@
             <template lwc:if={loadError}>
                 <div class="load-message" role="alert">{loadError}</div>
             </template>
+            <template lwc:if={statusMessage}>
+                <div class={statusMessageClass} role="status">{statusMessage.text}</div>
+            </template>
+
             <template lwc:if={isLoading}>
                 <div class="load-spinner">
                     <lightning-spinner alternative-text="Loading orders" size="small"></lightning-spinner>
@@ -25,33 +29,119 @@
                 <div class="empty">
                     <lightning-icon icon-name="utility:package" size="medium" alternative-text=""></lightning-icon>
                     <h2 class="empty__title">No orders yet</h2>
-                    <p class="empty__text">When you have an order ready to allocate, it will show up here.</p>
+                    <p class="empty__text"><span class="nowrap">When you have an order ready to allocate,</span> <span class="nowrap">it will show up here.</span></p>
                 </div>
             </template>
 
             <!-- Orders by program, styled like the site's "Programs at a glance" table -->
             <template lwc:if={hasOrders}>
+            <div class="list-toolbar">
+                <div class="list-toolbar__filters">
+                    <p class="toolbar-label">Search and filter by:</p>
+                    <div class="list-toolbar__row" role="group" aria-label="Search and filter orders">
+                        <!-- Plain input so it can match the Digital program access search box exactly -->
+                        <div class="search-wrapper">
+                            <div class="search-box">
+                                <span class="search-box__icon">
+                                    <lightning-icon icon-name="utility:search" size="x-small" alternative-text=""></lightning-icon>
+                                </span>
+                                <input type="search"
+                                       class="search-box__input"
+                                       aria-label="Search orders"
+                                       placeholder="Search by PQ, PO, quote, or account..."
+                                       value={orderSearchTerm}
+                                       oninput={handleOrderSearch}>
+                            </div>
+                        </div>
+                        <div class="list-filter">
+                            <select class="filter-select" aria-label="Filter by program" onchange={handleOrderProgramFilter}>
+                                <template for:each={programSelectOptions} for:item="option">
+                                    <option key={option.value} value={option.value} selected={option.selected}>{option.label}</option>
+                                </template>
+                            </select>
+                            <span class="filter-select__caret">
+                                <lightning-icon icon-name="utility:down" size="xx-small" alternative-text=""></lightning-icon>
+                            </span>
+                        </div>
+                        <template lwc:if={showAccountFilter}>
+                            <div class="list-filter list-filter_account">
+                                <select class="filter-select" aria-label="Filter by account" onchange={handleAccountFilter}>
+                                    <template for:each={accountSelectOptions} for:item="option">
+                                        <option key={option.value} value={option.value} selected={option.selected}>{option.label}</option>
+                                    </template>
+                                </select>
+                                <span class="filter-select__caret">
+                                    <lightning-icon icon-name="utility:down" size="xx-small" alternative-text=""></lightning-icon>
+                                </span>
+                            </div>
+                        </template>
+                        <div class="list-filter">
+                            <select class="filter-select" aria-label="Filter by status" onchange={handleOrderStatusFilter}>
+                                <template for:each={statusSelectOptions} for:item="option">
+                                    <option key={option.value} value={option.value} selected={option.selected}>{option.label}</option>
+                                </template>
+                            </select>
+                            <span class="filter-select__caret">
+                                <lightning-icon icon-name="utility:down" size="xx-small" alternative-text=""></lightning-icon>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <template lwc:if={showAccountFilter}>
+                    <div class="list-toolbar__group">
+                        <p class="toolbar-label">Group orders by</p>
+                        <div class="segmented" role="group" aria-label="Group orders by">
+                            <button type="button" class={groupByProgramClass} aria-pressed={groupByProgramPressed}
+                                    data-group="program" onclick={handleGroupBy}>Program</button>
+                            <button type="button" class={groupByAccountClass} aria-pressed={groupByAccountPressed}
+                                    data-group="account" onclick={handleGroupBy}>Account</button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+            <div class="list-meta">
+                <span class="list-count" role="status">{orderCountLabel}</span>
+                <template lwc:if={hasMatchingOrders}>
+                    <button type="button" class="text-button" onclick={handleToggleAllGroups}>
+                        {expandAllLabel}
+                    </button>
+                </template>
+            </div>
             <div class="list-card">
+                <template lwc:if={hasNoMatchingOrders}>
+                    <p class="no-match">No orders match your search or filters.</p>
+                </template>
+                <template lwc:else>
                 <table class="order-table">
                     <thead>
                         <tr>
-                            <th scope="col" class="col-order">Order</th>
-                            <th scope="col" class="col-po">PO</th>
-                            <th scope="col" class="col-end">End date</th>
-                            <th scope="col" class="col-status">Allocation status</th>
+                            <template for:each={orderColumns} for:item="column">
+                                <th key={column.field} scope="col" class={column.thClass} aria-sort={column.ariaSort}>
+                                    <button type="button"
+                                            class="sort-button"
+                                            data-field={column.field}
+                                            onclick={handleSortOrders}>
+                                        {column.label}
+                                        <lightning-icon class={column.iconClass}
+                                                        icon-name={column.icon}
+                                                        size="xx-small"
+                                                        alternative-text=""></lightning-icon>
+                                    </button>
+                                </th>
+                            </template>
                             <th scope="col" class="col-action"><span class="slds-assistive-text">Actions</span></th>
                         </tr>
                     </thead>
                     <template for:each={bsoGroupsView} for:item="group">
-                        <tbody key={group.program}>
+                        <tbody key={group.key}>
                             <tr class="group-row">
-                                <td colspan="5">
+                                <td colspan="8">
                                     <button type="button"
                                             class="group-toggle"
                                             aria-expanded={group.ariaExpanded}
-                                            data-program={group.program}
+                                            data-key={group.key}
                                             onclick={handleToggleGroup}>
-                                        <span class={group.chipClass}>{group.program}</span>
+                                        <span class={group.chipClass}>{group.name}</span>
                                         <span class="group-count">{group.countLabel}</span>
                                         <span class="group-caret">
                                             <lightning-icon icon-name={group.chevronIcon} size="x-small" alternative-text=""></lightning-icon>
@@ -61,9 +151,20 @@
                             </tr>
                             <template lwc:if={group.expanded}>
                                 <template for:each={group.orders} for:item="order">
-                                    <tr key={order.id} class="order-row">
+                                    <tr key={order.id} class={order.rowClass}>
                                         <td class="col-order">
                                             <div class="cell-primary">{order.pqNumber}</div>
+                                            <!-- Grouped by account, the group row no longer names the program -->
+                                            <template lwc:if={isGroupedByAccount}>
+                                                <div class="row-programs">
+                                                    <template for:each={order.programChips} for:item="chip">
+                                                        <span key={chip.name} class={chip.chipClass}>{chip.name}</span>
+                                                    </template>
+                                                </div>
+                                            </template>
+                                        </td>
+                                        <td class="col-account">
+                                            <div class="cell-primary">{order.accountName}</div>
                                         </td>
                                         <td class="col-po">
                                             <div class="cell-primary">{order.poNumber}</div>
@@ -71,8 +172,14 @@
                                                 <div class="cell-secondary">Quote {order.customerQuote}</div>
                                             </template>
                                         </td>
+                                        <td class="col-sites">
+                                            <div class="cell-primary">{order.siteCount}</div>
+                                        </td>
                                         <td class="col-end">
                                             <div class="cell-primary">{order.orderEndDateLabel}</div>
+                                        </td>
+                                        <td class="col-updated">
+                                            <div class="cell-primary">{order.lastUpdatedLabel}</div>
                                         </td>
                                         <td class="col-status">
                                             <span class={order.statusBadgeClass}>{order.allocationStatus}</span>
@@ -91,16 +198,27 @@
                                                         data-id={order.id}
                                                         aria-label={order.manageLabel}
                                                         onclick={handleSelectBso}>
-                                                    Manage order
+                                                    {order.actionLabel}
                                                 </button>
                                             </template>
                                         </td>
                                     </tr>
+                                    <template lwc:if={order.lockReason}>
+                                        <tr key={order.lockKey} class="lock-row">
+                                            <td colspan="8">
+                                                <div class="alert alert_warn lock-notice" role="status">
+                                                    <lightning-icon icon-name="utility:lock" size="x-small" alternative-text=""></lightning-icon>
+                                                    <span><strong>{order.lockReason}.</strong> Amplify is updating this order, so it is read-only for now.</span>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </template>
                                 </template>
                             </template>
                         </tbody>
                     </template>
                 </table>
+                </template>
             </div>
             </template>
         </div>
@@ -143,6 +261,16 @@
                     </div>
                 </div>
             </div>
+
+            <template lwc:if={statusMessage}>
+                <div class={statusMessageClass} role="status">{statusMessage.text}</div>
+            </template>
+            <template lwc:if={selectedBso.lockReason}>
+                <div class="alert alert_warn lock-banner" role="status">
+                    <lightning-icon icon-name="utility:lock" size="x-small" alternative-text=""></lightning-icon>
+                    <span><strong>{selectedBso.lockReason}.</strong> Amplify is updating this order, so quantities and site details are read-only for now.</span>
+                </div>
+            </template>
 
             <!-- Main body: table + drawer -->
             <div class="manager-body">
@@ -205,20 +333,20 @@
                                                         title="Configure site details">
                                                         {site.displayName}
                                                     </button>
-                                                    <template lwc:if={site.configured}>
+                                                    <template lwc:if={site.confirmed}>
                                                         <lightning-icon
                                                             icon-name="utility:check"
                                                             size="xx-small"
                                                             class="icon-configured"
-                                                            title="Site configured">
+                                                            title="Site details saved">
                                                         </lightning-icon>
                                                     </template>
-                                                    <template lwc:if={site.notConfigured}>
+                                                    <template lwc:if={site.notConfirmed}>
                                                         <lightning-icon
                                                             icon-name="utility:warning"
                                                             size="xx-small"
                                                             class="icon-warning"
-                                                            title="Missing shipping address">
+                                                            title="Site details not saved yet">
                                                         </lightning-icon>
                                                     </template>
                                                 </div>
@@ -376,10 +504,11 @@
                         </div>
                         <template lwc:if={canEdit}>
                         <div class="footer-actions">
-                            <button type="button" class="plain-button" onclick={handleSaveDraft}>Save draft</button>
+                            <button type="button" class="plain-button" disabled={isSaving} onclick={handleSaveDraft}>{saveDraftLabel}</button>
                             <lightning-button
                                 label="Submit order"
                                 variant="brand"
+                                disabled={isSaving}
                                 onclick={handleSubmitClick}>
                             </lightning-button>
                         </div>
@@ -405,6 +534,20 @@
                     </div>
                     <template lwc:if={activeSite}>
                         <div class="drawer-body">
+
+                            <template lwc:if={hasMissingAddressDetails}>
+                                <div class="alert alert_error" role="alert">
+                                    <div>
+                                        <strong>This address is missing delivery details</strong>
+                                        Add {missingAddressDetailsText} on
+                                        <a href={shippingAddressesUrl} target="_blank" rel="noopener">Shipping Addresses</a>
+                                        (opens in a new tab), then save this site again. Nothing was saved.
+                                    </div>
+                                </div>
+                            </template>
+                            <template lwc:if={siteSaveError}>
+                                <div class="alert alert_error" role="alert">{siteSaveError}</div>
+                            </template>
 
                             <!-- Site Details -->
                             <div class="drawer-section">
@@ -569,7 +712,7 @@
                             <!-- Like the portal popups' footer: Cancel (Back style) left, Save (Done style) right -->
                             <div class="drawer-actions">
                                 <button type="button" class="btn btn_ghost" onclick={handleCloseDrawer}>Cancel</button>
-                                <button type="button" class="btn btn_primary" onclick={handleSaveDrawer}>Save</button>
+                                <button type="button" class="btn btn_primary" disabled={isSaving} onclick={handleSaveDrawer}>{saveSiteLabel}</button>
                             </div>
 
                         </div>
@@ -612,6 +755,18 @@
                             </li>
                         </template>
                     </ul>
+                    <template lwc:if={hasSubmitProblems}>
+                        <div class="alert alert_error slds-m-top_medium" role="alert">
+                            <div>
+                                <strong>Your draft is saved, but the order wasn’t submitted</strong>
+                                <ul class="submit-problems">
+                                    <template for:each={submitProblems} for:item="problem">
+                                        <li key={problem}>{problem}</li>
+                                    </template>
+                                </ul>
+                            </div>
+                        </div>
+                    </template>
                 </div>
                 <div class="modal-footer">
                     <lightning-button
@@ -622,7 +777,7 @@
                     <lightning-button
                         label="Submit Order"
                         variant="brand"
-                        disabled={hasSubmitErrors}
+                        disabled={submitDisabled}
                         onclick={handleConfirmSubmit}>
                     </lightning-button>
                 </div>

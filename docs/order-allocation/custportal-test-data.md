@@ -40,3 +40,16 @@ Every inserted Id is in `ssp-seed-created-ids.json` (delete in reverse order to 
 What the page shows: 14 locations, 23 deliveries — items in preparation (estimated 9/24/2026 – 10/9/2026, or date pending), 5 delivered shipments and 1 shipped (ECC- DK), all UPS GROUND.
 
 Link: `/shipment-status?token=<Opportunity.Customer_Portal_Quote_Token__c>`. The token formula changes with the time, but every version decodes to the same quote number; `0426179559435853110605` is one that works. No `Integration_Data_Sync__c` record exists in custportal, so "Data last updated" shows "—".
+
+## Affiliated account (2026-12-07)
+
+- PQ 250818-464814 `aFUAK00000003kM4AQ` moved back to Learn Chtr Sch Hunter Perkins `001AK00000S5ZZoYAN` (it was on Oakland `001AK00000S5TvvYAF`).
+- New `Affiliations__c` `aFTAK0000002Nbd4AE`: Courtney's contact `003AK00000OoHt1YAF` → Hunter Perkins, Status Current, Primary false.
+- Result: the order shows on Courtney's list through the affiliation. It is Submitted, so it can't exercise the affiliated Submit block; that needs an Open order on an affiliated account.
+- Undo: delete the affiliation and set the order's Account_Name__c back to Oakland.
+
+## Locked orders (2026-12-07)
+
+- PQ 240410-351561 `aFUAK00000003ig4AA` (Open, in progress): RMA_Status__c null → **RMA in Progress**. Shows "Return in progress"; grid read-only.
+- PQ 241021-401736 `aFUAK00000003ii4AA`: Hide_BSO_From_Customer__c Visible → **Hidden**. Shows "Adjustment in progress".
+- Undo: clear RMA_Status__c on the first; set Hide_BSO_From_Customer__c back to Visible on the second.

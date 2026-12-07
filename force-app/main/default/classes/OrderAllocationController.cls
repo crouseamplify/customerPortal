@@ -11,6 +11,7 @@ public with sharing class OrderAllocationController {
 
     private static final String LOAD_ORDERS_ERROR = 'We couldn’t load your orders. Refresh the page or contact Support.';
     private static final String LOAD_ORDER_ERROR = 'We couldn’t load this order. Go back to your orders and try again.';
+    private static final String SAVE_ERROR = 'We couldn’t save your changes. Try again, or contact Support if it keeps happening.';
     private static final String STATUS_NOT_STARTED = 'Not started';
     private static final String STATUS_PROCESSING = 'Processing';
     private static final String STATUS_SHIPPED = 'Shipped';
@@ -33,8 +34,10 @@ public with sharing class OrderAllocationController {
     public static List<OrderSummary> getOrders(String testUserId) {
         try {
             List<OrderSummary> orders = new List<OrderSummary>();
-            Id accountId = OrderAllocationDataService.getAccountId(OrderAllocationDataService.getScopeUserId(testUserId));
-            for (Blanket_Sales_Orders__c order : OrderAllocationDataService.getOrders(accountId)) {
+            Id userId = OrderAllocationDataService.getScopeUserId(testUserId);
+            Set<Id> accountIds = OrderAllocationDataService.getScopeAccountIds(
+                userId, OrderAllocationDataService.getHierarchyAccountIds(OrderAllocationDataService.getAccountId(userId)));
+            for (Blanket_Sales_Orders__c order : OrderAllocationDataService.getOrders(accountIds)) {
                 orders.add(new OrderSummary(order));
             }
             return orders;
@@ -55,26 +58,102 @@ public with sharing class OrderAllocationController {
     @AuraEnabled
     public static OrderDetail getOrderDetail(Id orderId, String testUserId) {
         try {
-            Id userId = OrderAllocationDataService.getScopeUserId(testUserId);
-            Id accountId = OrderAllocationDataService.getAccountId(userId);
-            Blanket_Sales_Orders__c order = OrderAllocationDataService.getOrder(accountId, orderId);
-            if (order == null) {
-                throw new OrderAllocationException('Order not in scope: ' + orderId);
-            }
-            OrderDetail detail = new OrderDetail(order);
-            Order_Allocation_Request__c request = latestRequest(order);
-            List<Order_Allocation__c> sites = request == null
-                ? new List<Order_Allocation__c>()
-                : OrderAllocationDataService.getSites(request.Id);
-            Map<Id, Decimal> savedQuantityByProduct = addSites(detail, sites);
-            for (Blanket_Sales_Order_Product__c product : OrderAllocationDataService.getProducts(orderId)) {
-                detail.products.add(new ProductRow(product, savedQuantityByProduct.get(product.Id) ?? 0));
-            }
-            addOptions(detail, accountId, userId, sites);
-            return detail;
+            return buildDetail(orderId, testUserId);
         } catch (Exception e) {
             throw newAuraException(LOAD_ORDER_ERROR, e);
         }
+    }
+
+    /**
+     * Saves one site's details from the Site Details panel and confirms the site. A new site is created
+     * first, with its grid quantities. Nothing is saved when the address is missing delivery details.
+     * @param orderId Blanket_Sales_Orders__c Id
+     * @param site The site's details (a new site has a temporary id)
+     * @param quantities The grid's quantities (used only for a new site)
+     * @param testUserId Test User ID from the component properties (sandbox, internal users only), or blank
+     * @return The saved site's Id and status, or the address details that are missing
+     * @throws AuraHandledException with a user-friendly message when saving fails
+     * @example
+     * OrderAllocationSaveService.SiteResult result = OrderAllocationController.saveSite(orderId, site, quantities, null);
+     */
+    @AuraEnabled
+    public static OrderAllocationSaveService.SiteResult saveSite(Id orderId, OrderAllocationSaveService.SiteInput site,
+            List<OrderAllocationSaveService.QuantityInput> quantities, String testUserId) {
+        try {
+            return OrderAllocationSaveService.saveSite(orderId, site, quantities, testUserId);
+        } catch (OrderAllocationSaveService.SaveException e) {
+            throw newAuraException(e.getMessage(), e);
+        } catch (Exception e) {
+            throw newAuraException(SAVE_ERROR, e);
+        }
+    }
+
+    /**
+     * Save draft: creates new sites, saves every quantity and cancels removed sites.
+     * @param draft The grid
+     * @param testUserId Test User ID from the component properties (sandbox, internal users only), or blank
+     * @return The order reloaded after saving
+     * @throws AuraHandledException with a user-friendly message when saving fails or someone else saved first
+     * @example
+     * OrderAllocationController.OrderDetail detail = OrderAllocationController.saveDraft(draft, null);
+     */
+    @AuraEnabled
+    public static OrderDetail saveDraft(OrderAllocationSaveService.DraftInput draft, String testUserId) {
+        try {
+            OrderAllocationSaveService.saveDraft(draft, testUserId);
+            return buildDetail(draft.orderId, testUserId);
+        } catch (OrderAllocationSaveService.SaveException e) {
+            throw newAuraException(e.getMessage(), e);
+        } catch (Exception e) {
+            throw newAuraException(SAVE_ERROR, e);
+        }
+    }
+
+    /**
+     * Submit order: saves the grid, then submits it unless something blocks it (unsaved site details,
+     * over-allocation, or a user who isn't the Materials Contact). The draft is saved either way.
+     * @param draft The grid
+     * @param testUserId Test User ID from the component properties (sandbox, internal users only), or blank
+     * @return Whether it was submitted, what blocked it, and the reloaded order
+     * @throws AuraHandledException with a user-friendly message when saving fails or someone else saved first
+     * @example
+     * OrderAllocationController.SubmitResult result = OrderAllocationController.submitOrder(draft, null);
+     */
+    @AuraEnabled
+    public static SubmitResult submitOrder(OrderAllocationSaveService.DraftInput draft, String testUserId) {
+        try {
+            SubmitResult result = new SubmitResult();
+            result.problems = OrderAllocationSaveService.submit(draft, testUserId);
+            result.submitted = result.problems.isEmpty();
+            result.detail = buildDetail(draft.orderId, testUserId);
+            return result;
+        } catch (OrderAllocationSaveService.SaveException e) {
+            throw newAuraException(e.getMessage(), e);
+        } catch (Exception e) {
+            throw newAuraException(SAVE_ERROR, e);
+        }
+    }
+
+    /** One order's grid, scoped to the user's account hierarchy and affiliated accounts. */
+    private static OrderDetail buildDetail(Id orderId, String testUserId) {
+        Id userId = OrderAllocationDataService.getScopeUserId(testUserId);
+        Id accountId = OrderAllocationDataService.getAccountId(userId);
+        Blanket_Sales_Orders__c order = OrderAllocationDataService.getOrder(
+            OrderAllocationDataService.getScopeAccountIds(userId, OrderAllocationDataService.getHierarchyAccountIds(accountId)), orderId);
+        if (order == null) {
+            throw new OrderAllocationException('Order not in scope: ' + orderId);
+        }
+        OrderDetail detail = new OrderDetail(order);
+        Order_Allocation_Request__c request = latestRequest(order);
+        List<Order_Allocation__c> sites = request == null
+            ? new List<Order_Allocation__c>()
+            : OrderAllocationDataService.getSites(request.Id);
+        Map<Id, Decimal> savedQuantityByProduct = addSites(detail, sites);
+        for (Blanket_Sales_Order_Product__c product : OrderAllocationDataService.getProducts(orderId)) {
+            detail.products.add(new ProductRow(product, savedQuantityByProduct.get(product.Id) ?? 0));
+        }
+        addOptions(detail, new Set<Id>{ accountId, order.Account_Name__c }, order.Account_Name__c, userId, sites);
+        return detail;
     }
 
     /**
@@ -99,10 +178,13 @@ public with sharing class OrderAllocationController {
         return savedQuantityByProduct;
     }
 
-    /** Address and contact choices, plus each site's current ones when they're outside the lists. */
-    private static void addOptions(OrderDetail detail, Id accountId, Id userId, List<Order_Allocation__c> sites) {
+    /**
+     * Address and contact choices, plus each site's current ones when they're outside the lists. Addresses come
+     * from the user's account and the order's account; contacts from the order's account.
+     */
+    private static void addOptions(OrderDetail detail, Set<Id> addressAccountIds, Id accountId, Id userId, List<Order_Allocation__c> sites) {
         Set<Id> addressIds = new Set<Id>();
-        for (Shipping_Address__c address : OrderAllocationDataService.getShippingAddresses(accountId, userId)) {
+        for (Shipping_Address__c address : OrderAllocationDataService.getShippingAddresses(addressAccountIds, userId)) {
             detail.shippingAddresses.add(new Option(address.Id, formatAddress(address), null));
             addressIds.add(address.Id);
         }
@@ -192,6 +274,13 @@ public with sharing class OrderAllocationController {
         @AuraEnabled public String program;
         @AuraEnabled public Date orderEndDate;
         @AuraEnabled public String allocationStatus;
+        @AuraEnabled public Id accountId;
+        @AuraEnabled public String accountName;
+        /** Sites in the latest request (its Total_Order_Allocations__c); 0 when there's no request yet. */
+        @AuraEnabled public Integer siteCount;
+        @AuraEnabled public Datetime lastUpdated;
+        /** Why Amplify has the order locked (read-only), or null. */
+        @AuraEnabled public String lockReason;
         /** Quote token for the Shipment Status Page link; set only when the order shows as Shipped. */
         @AuraEnabled public String shipmentToken;
 
@@ -205,7 +294,13 @@ public with sharing class OrderAllocationController {
             this.poNumber = order.PO_Number__c;
             this.program = order.Program__c;
             this.orderEndDate = order.Order_End_Date__c;
-            String requestStatus = latestRequest(order)?.Status__c;
+            this.accountId = order.Account_Name__c;
+            this.accountName = order.Account_Name_Text__c;
+            this.lastUpdated = order.Latest_Portal_Update_Timestamp__c;
+            this.lockReason = OrderAllocationDataService.getLockReason(order);
+            Order_Allocation_Request__c request = latestRequest(order);
+            this.siteCount = request?.Total_Order_Allocations__c?.intValue() ?? 0;
+            String requestStatus = request?.Status__c;
             String token = order.Opportunity_Name__r?.Customer_Portal_Quote_Token__c;
             if (isShipped(requestStatus, order.Shipment_Status__c, token)) {
                 this.allocationStatus = STATUS_SHIPPED;
@@ -219,8 +314,12 @@ public with sharing class OrderAllocationController {
     /** The allocation grid for one order. */
     public class OrderDetail {
         @AuraEnabled public OrderSummary order;
-        /** True while the request is Open; otherwise the grid is read-only. */
+        /** True while the request is Open (or there's none yet) and Amplify hasn't locked the order. */
         @AuraEnabled public Boolean canEdit;
+        /** When this was loaded; sent back on save so a later save by someone else is caught. */
+        @AuraEnabled public Datetime loadedAt;
+        /** A draft has been saved (Allocation_Status__c set), so the grid isn't pre-filled again. */
+        @AuraEnabled public Boolean draftSaved;
         /** Delivery service level for sites added in the portal. */
         @AuraEnabled public String deliveryServiceLevel;
         /** Order years left including this one (1 for single-year orders); sets the first site's starting share. */
@@ -236,7 +335,11 @@ public with sharing class OrderAllocationController {
          */
         public OrderDetail(Blanket_Sales_Orders__c order) {
             this.order = new OrderSummary(order);
-            this.canEdit = latestRequest(order)?.Status__c == REQUEST_STATUS_OPEN;
+            // No request yet ("Not started") is editable too: the first save creates an Open request
+            Order_Allocation_Request__c request = latestRequest(order);
+            this.canEdit = (request == null || request.Status__c == REQUEST_STATUS_OPEN) && this.order.lockReason == null;
+            this.loadedAt = Datetime.now();
+            this.draftSaved = order.Allocation_Status__c != null;
             this.deliveryServiceLevel = order.Delivery_Service_Level__c;
             this.yearsRemaining = yearsRemaining(order);
         }
@@ -270,6 +373,8 @@ public with sharing class OrderAllocationController {
         @AuraEnabled public String status;
         @AuraEnabled public Boolean editable;
         @AuraEnabled public Boolean configured;
+        /** Site Details were saved (Confirmed_Date__c set); every site must be confirmed before submitting. */
+        @AuraEnabled public Boolean confirmed;
         @AuraEnabled public String deliveryServiceLevel;
         @AuraEnabled public Id addressId;
         @AuraEnabled public String addressLabel;
@@ -291,6 +396,7 @@ public with sharing class OrderAllocationController {
             this.status = portalStatus(site.Status__c);
             this.editable = site.Order_Allocation_Editable__c;
             this.configured = site.Shipping_Address__c != null && site.Ship_To_Contact__c != null;
+            this.confirmed = site.Confirmed_Date__c != null;
             this.deliveryServiceLevel = site.Delivery_Service_Level_Type__c;
             this.addressId = site.Shipping_Address__c;
             this.addressLabel = site.Shipping_Address__c == null ? null : formatAddress(site.Shipping_Address__r);
@@ -303,6 +409,13 @@ public with sharing class OrderAllocationController {
             this.roomOfChoice = site.Room_of_choice__c;
             this.floorNumber = site.Deliver_to_floor__c;
         }
+    }
+
+    /** Submit order outcome. When submitted is false, problems says what to fix (the draft is saved). */
+    public class SubmitResult {
+        @AuraEnabled public Boolean submitted;
+        @AuraEnabled public List<String> problems;
+        @AuraEnabled public OrderDetail detail;
     }
 
     /** Quantity of one order line at one site. */

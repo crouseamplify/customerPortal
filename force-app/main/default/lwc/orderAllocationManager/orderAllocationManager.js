@@ -4,11 +4,49 @@ import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import { PHONE_PATTERN, PHONE_PATTERN_MESSAGE, cleanPhoneInput } from 'c/pdSchedulingUtils';
 import getOrders from '@salesforce/apex/OrderAllocationController.getOrders';
 import getOrderDetail from '@salesforce/apex/OrderAllocationController.getOrderDetail';
+import saveSite from '@salesforce/apex/OrderAllocationController.saveSite';
+import saveDraft from '@salesforce/apex/OrderAllocationController.saveDraft';
+import submitOrder from '@salesforce/apex/OrderAllocationController.submitOrder';
 import basePath from '@salesforce/community/basePath';
 
 const LOAD_ERROR = 'We couldn’t load your orders. Refresh the page or contact Support.';
 const DETAIL_ERROR = 'We couldn’t load this order. Go back to your orders and try again.';
 const NOT_SET = '—';
+
+// Status filter order (any other status shows after these, A–Z)
+const ORDER_STATUS_ORDER = ['Open', 'Not started', 'Submitted', 'Processing', 'Shipped'];
+
+/** Options for a native select, flagged with the one currently chosen. */
+function markSelected(options, value) {
+    return options.map((option) => ({ ...option, selected: option.value === value }));
+}
+
+/** An order's programs (Program__c is a comma-separated list). */
+function programsOf(order) {
+    return order.program.split(',').map((program) => program.trim()).filter(Boolean);
+}
+
+// Manage Orders columns. Each one sorts the orders within their program group; sortValue reads the raw value.
+const ORDER_COLUMNS = [
+    { field: 'pqNumber', label: 'Order', thClass: 'col-order' },
+    { field: 'accountName', label: 'Account', thClass: 'col-account' },
+    { field: 'poNumber', label: 'PO', thClass: 'col-po' },
+    { field: 'siteCount', label: 'Sites', thClass: 'col-sites' },
+    { field: 'orderEndDate', label: 'End date', thClass: 'col-end' },
+    { field: 'lastUpdated', label: 'Last updated', thClass: 'col-updated' },
+    { field: 'allocationStatus', label: 'Allocation status', thClass: 'col-status' },
+];
+
+function isBlankValue(value) {
+    return value === null || value === undefined || value === '' || value === NOT_SET;
+}
+
+/** Numbers by value; text, ISO dates and date-times by natural text order (case-insensitive). */
+function compareOrderValues(a, b) {
+    return typeof a === 'number' && typeof b === 'number'
+        ? a - b
+        : String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+}
 
 const STATUS_BADGE_CLASSES = {
     'Open':        'status-badge status-open',
@@ -36,6 +74,13 @@ const US_DATE = new Intl.DateTimeFormat('en-US', { month: '2-digit', day: '2-dig
 
 function formatUsDate(isoDate) {
     return isoDate ? US_DATE.format(new Date(`${isoDate}T00:00:00Z`)) : '';
+}
+
+// Last updated is a date-time, so it shows as the date in the user's own time zone.
+const US_LOCAL_DATE = new Intl.DateTimeFormat('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+
+function formatUsLocalDate(isoDateTime) {
+    return isoDateTime ? US_LOCAL_DATE.format(new Date(isoDateTime)) : '';
 }
 
 // The blackout end date can be at most 7 days after the start date (the portal flow's rule:
@@ -124,7 +169,9 @@ export default class OrderAllocationManager extends LightningElement {
     @track selectedBso = null;
 
     // --- BSO List ---
-    @track bsoGroups = [];
+    // Manage Orders grouping: 'program' or 'account'; collapsed groups are kept as "groupBy:key"
+    orderGroupBy = 'program';
+    collapsedGroupKeys = [];
 
     // --- Table ---
     @track sites = [];
@@ -133,6 +180,14 @@ export default class OrderAllocationManager extends LightningElement {
     @track filteredProducts = [];
     searchTerm = '';
     programFilter = '';
+    // Manage Orders account filter ('' = all accounts)
+    accountFilter = '';
+    orderSearchTerm = '';
+    orderProgramFilter = '';
+    orderStatusFilter = '';
+    // Manage Orders sort ('' = the server order: latest end date first)
+    orderSortField = '';
+    orderSortDirection = 'asc';
     siteCounter = 4;
     currentPage = 1;
     pageSize = 25;
@@ -161,6 +216,20 @@ export default class OrderAllocationManager extends LightningElement {
     canEdit = false;
     /** The order's delivery service level, used for sites added in the portal. */
     newSiteServiceLevel = null;
+    /** When the order was loaded; the server refuses a save if someone else saved after this. */
+    loadedAt = null;
+    /** Saved sites the user removed; they're cancelled on Save draft or Submit. */
+    removedSiteIds = [];
+    isSaving = false;
+    /** Banner above the grid or list: { text, tone: 'success' | 'error' }. */
+    statusMessage = null;
+    /** Site Details panel: a save error, or the address details the chosen address is missing. */
+    siteSaveError = '';
+    missingAddressDetails = [];
+    /** Reasons the server gave for not submitting (the draft is saved). */
+    submitProblems = [];
+    /** Set after a save so the orders list reloads on the way back. */
+    ordersStale = false;
 
 
     // ============================================================
@@ -251,16 +320,23 @@ export default class OrderAllocationManager extends LightningElement {
                 customerQuote: order.customerQuote || '',
                 poNumber: order.poNumber || NOT_SET,
                 program: order.program || 'Other',
+                programChips: programsOf({ program: order.program || 'Other' })
+                    .map((name) => ({ name, chipClass: `program-chip ${getSubjectChipClass(name)}` })),
                 statusBadgeClass: this.getStatusBadgeClass(order.allocationStatus),
                 orderEndDateLabel: formatUsDate(order.orderEndDate) || NOT_SET,
-                manageLabel: `Manage order ${order.pqNumber}`,
+                accountName: order.accountName || NOT_SET,
+                lastUpdatedLabel: formatUsLocalDate(order.lastUpdated) || NOT_SET,
+                // Locked orders (Amplify is updating them) open read-only
+                actionLabel: order.lockReason ? 'View order' : 'Manage order',
+                manageLabel: `${order.lockReason ? 'View' : 'Manage'} order ${order.pqNumber}`,
+                rowClass: order.lockReason ? 'order-row order-row_locked' : 'order-row',
+                lockKey: `${order.id}-lock`,
                 // Shipped orders link to the Shipment Status Page (same link as the order emails and flows)
                 trackUrl: order.shipmentToken
                     ? `${basePath || ''}/shipment-status?token=${encodeURIComponent(order.shipmentToken)}`
                     : null,
                 trackLabel: `Track shipment for order ${order.pqNumber}`,
             }));
-            this.initializeBsoGroups();
         } catch (error) {
             this.loadError = error?.body?.message || LOAD_ERROR;
         } finally {
@@ -268,20 +344,6 @@ export default class OrderAllocationManager extends LightningElement {
         }
     }
 
-    initializeBsoGroups() {
-        const grouped = this.orders.reduce((acc, order) => {
-            if (!acc[order.program]) acc[order.program] = [];
-            acc[order.program].push(order);
-            return acc;
-        }, {});
-
-        this.bsoGroups = Object.entries(grouped).map(([program, orders]) => ({
-            program,
-            expanded: true,
-            orderCount: orders.length,
-            orders,
-        }));
-    }
 
     /**
      * Fills the grid from OrderAllocationController.getOrderDetail. Dates arrive as yyyy-mm-dd (or
@@ -289,6 +351,8 @@ export default class OrderAllocationManager extends LightningElement {
      */
     initializeTableData(detail) {
         this.canEdit = detail.canEdit;
+        this.loadedAt = detail.loadedAt;
+        this.removedSiteIds = [];
         this.newSiteServiceLevel = detail.deliveryServiceLevel;
         this.shippingAddressOptions = detail.shippingAddresses.map(({ value, label }) => ({ value, label }));
         this.shippingContactOptions = detail.contacts.map(({ value, label, phone }) => ({ value, label, phone }));
@@ -322,7 +386,7 @@ export default class OrderAllocationManager extends LightningElement {
      * Nothing is split once a second site exists or quantities have been saved.
      */
     setUpFirstSite(detail) {
-        if (!detail.canEdit || this.sites.length > 1 || detail.quantities.length > 0) {
+        if (!detail.canEdit || detail.draftSaved || this.sites.length > 1 || detail.quantities.length > 0) {
             return;
         }
         if (this.sites.length === 0) {
@@ -346,6 +410,7 @@ export default class OrderAllocationManager extends LightningElement {
             status:       'New',
             editable:     true,
             configured:   false,
+            confirmed:    false,
             addressId:    null,
             addressLabel: null,
             deliveryServiceLevel: this.newSiteServiceLevel,
@@ -383,15 +448,150 @@ export default class OrderAllocationManager extends LightningElement {
     get hasOrders()   { return !this.isLoading && this.orders.length > 0; }
     get hasNoOrders() { return !this.loadError && this.orders.length === 0; }
 
-    get bsoGroupsView() {
-        return this.bsoGroups.map(g => ({
-            ...g,
-            chevronIcon: g.expanded ? 'utility:chevronup' : 'utility:chevrondown',
-            ariaExpanded: String(g.expanded),
-            chipClass: `program-chip ${getSubjectChipClass(g.program)}`,
-            countLabel: `${g.orderCount} ${g.orderCount === 1 ? 'order' : 'orders'}`,
-        }));
+    /** Account picklist: "All accounts" plus each account that has orders, by name. */
+    get accountFilterOptions() {
+        const names = new Map();
+        this.orders.forEach((order) => names.set(order.accountId, order.accountName));
+        const accounts = [...names.entries()]
+            .map(([value, label]) => ({ value, label }))
+            .sort((a, b) => a.label.localeCompare(b.label));
+        return [{ value: '', label: 'All accounts' }, ...accounts];
     }
+
+    // Filter dropdowns (native selects): each option knows whether it's the current choice
+    get programSelectOptions() { return markSelected(this.orderProgramOptions, this.orderProgramFilter); }
+    get accountSelectOptions() { return markSelected(this.accountFilterOptions, this.accountFilter); }
+    get statusSelectOptions()  { return markSelected(this.orderStatusOptions, this.orderStatusFilter); }
+
+    /** Program picklist: "All programs" plus each program on the orders, A–Z. */
+    get orderProgramOptions() {
+        const programs = [...new Set(this.orders.flatMap(programsOf))].sort((a, b) => a.localeCompare(b));
+        return [{ value: '', label: 'All programs' }, ...programs.map((program) => ({ value: program, label: program }))];
+    }
+
+    /** Status picklist: "All statuses" plus each status the orders have, in workflow order. */
+    get orderStatusOptions() {
+        const rank = (status) => {
+            const index = ORDER_STATUS_ORDER.indexOf(status);
+            return index === -1 ? ORDER_STATUS_ORDER.length : index;
+        };
+        const statuses = [...new Set(this.orders.map((order) => order.allocationStatus))]
+            .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+        return [{ value: '', label: 'All statuses' }, ...statuses.map((status) => ({ value: status, label: status }))];
+    }
+
+    /** The Account filter and Group by Account show only when orders span more than one account (district users and affiliations). */
+    get showAccountFilter() {
+        return this.accountFilterOptions.length > 2;
+    }
+
+    /** Orders matching the filters and the search (PQ, customer quote, PO or account name). */
+    matchesListFilters(order) {
+        const term = this.orderSearchTerm.trim().toLowerCase();
+        const matchesTerm = !term || [order.pqNumber, order.customerQuote, order.poNumber, order.accountName]
+            .some((value) => (value || '').toLowerCase().includes(term));
+        return matchesTerm
+            && (!this.accountFilter || order.accountId === this.accountFilter)
+            && (!this.orderProgramFilter || programsOf(order).includes(this.orderProgramFilter))
+            && (!this.orderStatusFilter || order.allocationStatus === this.orderStatusFilter);
+    }
+
+    get hasMatchingOrders() {
+        return this.matchingOrders.length > 0;
+    }
+
+    get hasNoMatchingOrders() {
+        return this.bsoGroupsView.length === 0;
+    }
+
+    /** Column headers with their sort state. */
+    get orderColumns() {
+        return ORDER_COLUMNS.map((column) => {
+            const sorted = column.field === this.orderSortField;
+            const ascending = this.orderSortDirection === 'asc';
+            return {
+                ...column,
+                ariaSort: sorted ? (ascending ? 'ascending' : 'descending') : 'none',
+                icon: sorted && !ascending ? 'utility:arrowdown' : 'utility:arrowup',
+                iconClass: sorted ? 'sort-icon sort-icon_active' : 'sort-icon',
+            };
+        });
+    }
+
+    /** Compares two orders by the chosen sort column and direction; blanks go last either way. */
+    compareOrders(orderA, orderB) {
+        const valueA = orderA[this.orderSortField];
+        const valueB = orderB[this.orderSortField];
+        if (isBlankValue(valueA) || isBlankValue(valueB)) {
+            return isBlankValue(valueA) - isBlankValue(valueB);
+        }
+        return compareOrderValues(valueA, valueB) * (this.orderSortDirection === 'asc' ? 1 : -1);
+    }
+
+    /** Items in the chosen sort (by the order each one leads with); ties keep the server order. */
+    sortBy(items, orderOf) {
+        if (!this.orderSortField) {
+            return items;
+        }
+        return items
+            .map((item, index) => ({ item, index }))
+            .sort((a, b) => this.compareOrders(orderOf(a.item), orderOf(b.item)) || a.index - b.index)
+            .map(({ item }) => item);
+    }
+
+    get matchingOrders() {
+        return this.orders.filter((order) => this.matchesListFilters(order));
+    }
+
+    /**
+     * Matching orders grouped by program (or by account). Orders sort within each group, and groups
+     * follow their top order; with no sort chosen, groups appear in the server's order.
+     */
+    get bsoGroupsView() {
+        const byAccount = this.orderGroupBy === 'account';
+        const ordersByGroup = new Map();
+        this.matchingOrders.forEach((order) => {
+            const name = byAccount ? order.accountName : order.program;
+            if (!ordersByGroup.has(name)) ordersByGroup.set(name, []);
+            ordersByGroup.get(name).push(order);
+        });
+        const groups = [...ordersByGroup.entries()].map(([name, orders]) => ({ name, orders: this.sortBy(orders, (o) => o) }));
+        return this.sortBy(groups, (g) => g.orders[0]).map((g) => {
+            const key = `${this.orderGroupBy}:${g.name}`;
+            const expanded = !this.collapsedGroupKeys.includes(key);
+            return {
+                ...g,
+                key,
+                expanded,
+                chevronIcon: expanded ? 'utility:chevronup' : 'utility:chevrondown',
+                ariaExpanded: String(expanded),
+                chipClass: `program-chip ${byAccount ? 'chip-neutral' : getSubjectChipClass(g.name)}`,
+                countLabel: `${g.orders.length} ${g.orders.length === 1 ? 'order' : 'orders'}`,
+            };
+        });
+    }
+
+    /** "7 orders", or "3 of 7 orders" while a search or filter narrows the list. */
+    get orderCountLabel() {
+        const total = this.orders.length;
+        const shown = this.matchingOrders.length;
+        const noun = total === 1 ? 'order' : 'orders';
+        return shown === total ? `${total} ${noun}` : `${shown} of ${total} ${noun}`;
+    }
+
+    get allGroupsExpanded() {
+        return this.bsoGroupsView.every((group) => group.expanded);
+    }
+
+    get expandAllLabel() {
+        return this.allGroupsExpanded ? 'Collapse all' : 'Expand all';
+    }
+
+    get isGroupedByAccount() { return this.orderGroupBy === 'account'; }
+    get groupByProgramPressed() { return String(this.orderGroupBy === 'program'); }
+    get groupByAccountPressed() { return String(this.orderGroupBy === 'account'); }
+    get groupByProgramClass()   { return `segment${this.orderGroupBy === 'program' ? ' segment_active' : ''}`; }
+    get groupByAccountClass()   { return `segment${this.orderGroupBy === 'account' ? ' segment_active' : ''}`; }
 
 
     // ============================================================
@@ -401,7 +601,7 @@ export default class OrderAllocationManager extends LightningElement {
     get sitesForHeader() {
         return this.sites.map(site => ({
             ...site,
-            notConfigured: !site.configured,
+            notConfirmed: !site.confirmed,
             statusBadgeClass: this.getStatusBadgeClass(site.status),
             thClass: `site-th${this.activeSite && this.activeSite.id === site.id ? ' site-th-active' : ''}`,
         }));
@@ -504,16 +704,18 @@ export default class OrderAllocationManager extends LightningElement {
     get submitChecks() {
         const checks = [];
 
-        // 1. All active sites must have a shipping address
-        const unconfigured = this.sites.filter(s => s.status !== 'Cancelled' && !s.configured);
+        // 1. Every site's details must be saved (confirmed), as in the submit flow
+        const unconfigured = this.sites.filter(s => s.status !== 'Cancelled' && !s.confirmed);
         checks.push({
             id: 'check-configured',
-            pass: unconfigured.length === 0,
-            label: unconfigured.length === 0
-                ? 'All sites have a shipping address configured'
-                : `${unconfigured.length} site(s) missing a shipping address: ${unconfigured.map(s => s.displayName).join(', ')}`,
-            icon:        unconfigured.length === 0 ? 'utility:success' : 'utility:error',
-            itemClass:  `preflight-item ${unconfigured.length === 0 ? 'check-pass' : 'check-fail'}`,
+            pass: unconfigured.length === 0 && this.sites.length > 0,
+            label: this.sites.length === 0
+                ? 'Add at least one site'
+                : unconfigured.length === 0
+                    ? 'Every site’s details are saved'
+                    : `Save the site details for: ${unconfigured.map(s => s.displayName).join(', ')}`,
+            icon:        unconfigured.length === 0 && this.sites.length > 0 ? 'utility:success' : 'utility:error',
+            itemClass:  `preflight-item ${unconfigured.length === 0 && this.sites.length > 0 ? 'check-pass' : 'check-fail'}`,
         });
 
         // 2. No product may be over-allocated
@@ -564,6 +766,7 @@ export default class OrderAllocationManager extends LightningElement {
             this.selectedBso = {
                 ...this.orders.find((order) => order.id === bsoId),
                 customerQuote: detail.order.customerQuote || NOT_SET,
+                lockReason: detail.order.lockReason,
             };
             this.initializeTableData(detail);
             this.currentView = 'table';
@@ -575,6 +778,11 @@ export default class OrderAllocationManager extends LightningElement {
     }
 
     handleBack() {
+        if (this.ordersStale) {
+            this.ordersStale = false;
+            this.loadOrders();
+        }
+        this.statusMessage  = null;
         this.currentView    = 'list';
         this.selectedBso    = null;
         this.drawerOpen     = false;
@@ -583,10 +791,22 @@ export default class OrderAllocationManager extends LightningElement {
     }
 
     handleToggleGroup(event) {
-        const program = event.currentTarget.dataset.program;
-        this.bsoGroups = this.bsoGroups.map(g =>
-            g.program === program ? { ...g, expanded: !g.expanded } : g
-        );
+        const key = event.currentTarget.dataset.key;
+        this.collapsedGroupKeys = this.collapsedGroupKeys.includes(key)
+            ? this.collapsedGroupKeys.filter((collapsed) => collapsed !== key)
+            : [...this.collapsedGroupKeys, key];
+    }
+
+    /** Expand all, or Collapse all once every shown group is open. */
+    handleToggleAllGroups() {
+        const shownKeys = this.bsoGroupsView.map((group) => group.key);
+        this.collapsedGroupKeys = this.allGroupsExpanded
+            ? [...new Set([...this.collapsedGroupKeys, ...shownKeys])]
+            : this.collapsedGroupKeys.filter((key) => !shownKeys.includes(key));
+    }
+
+    handleGroupBy(event) {
+        this.orderGroupBy = event.currentTarget.dataset.group;
     }
 
 
@@ -597,6 +817,33 @@ export default class OrderAllocationManager extends LightningElement {
     handleSearch(event) {
         this.searchTerm = event.target.value;
         this.applyFilters();
+    }
+
+    /** Header click: sort by that column, or flip the direction if it's already the sort. */
+    handleSortOrders(event) {
+        const field = event.currentTarget.dataset.field;
+        if (field === this.orderSortField) {
+            this.orderSortDirection = this.orderSortDirection === 'asc' ? 'desc' : 'asc';
+        } else {
+            this.orderSortField = field;
+            this.orderSortDirection = 'asc';
+        }
+    }
+
+    handleOrderSearch(event) {
+        this.orderSearchTerm = event.target.value;
+    }
+
+    handleOrderProgramFilter(event) {
+        this.orderProgramFilter = event.target.value;
+    }
+
+    handleOrderStatusFilter(event) {
+        this.orderStatusFilter = event.target.value;
+    }
+
+    handleAccountFilter(event) {
+        this.accountFilter = event.target.value;
     }
 
     handleProgramFilter(event) {
@@ -645,6 +892,8 @@ export default class OrderAllocationManager extends LightningElement {
         if (site) {
             this.activeSite = { ...site };
             this.shownDateErrors = new Set();
+            this.siteSaveError = '';
+            this.missingAddressDetails = [];
             this.drawerOpen = true;
         }
     }
@@ -660,6 +909,9 @@ export default class OrderAllocationManager extends LightningElement {
     handleRemoveSite(event) {
         event.stopPropagation();
         const siteId = event.currentTarget.dataset.id;
+        if (!siteId.startsWith(NEW_SITE_PREFIX)) {
+            this.removedSiteIds = [...this.removedSiteIds, siteId];
+        }
         this.sites = this.sites.filter(s => s.id !== siteId);
         if (this.activeSite && this.activeSite.id === siteId) {
             this.drawerOpen = false;
@@ -857,7 +1109,8 @@ export default class OrderAllocationManager extends LightningElement {
         this.activeSite = { ...this.activeSite, floorNumber: parseInt(event.target.value, 10) || null };
     }
 
-    handleSaveDrawer() {
+    /** Saves the site's details and confirms it (a new site is created with its grid quantities). */
+    async handleSaveDrawer() {
         const datesValid = this.validateDeliveryDates(true);
         // Required fields, phone format and the name, room and floor limits come from the inputs' own
         // attributes (required, pattern, maxlength, min, max, step).
@@ -865,18 +1118,60 @@ export default class OrderAllocationManager extends LightningElement {
             '.site-sheet lightning-input:not([data-date]), .site-sheet lightning-combobox'
         )];
         const othersValid = otherFields.map((field) => field.reportValidity()).every(Boolean);
-        if (!datesValid || !othersValid) {
+        if (!datesValid || !othersValid || this.isSaving) {
             return;
         }
-        const siteId = this.activeSite.id;
-        this.sites = this.sites.map(s => s.id === siteId ? { ...this.activeSite } : s);
-        this.dispatchEvent(new ShowToastEvent({
-            title:   'Site Updated',
-            message: `"${this.activeSite.displayName}" details have been saved.`,
-            variant: 'success',
-        }));
-        this.drawerOpen = false;
-        this.activeSite = null;
+        const site = this.activeSite;
+        this.isSaving = true;
+        this.siteSaveError = '';
+        this.missingAddressDetails = [];
+        try {
+            const result = await saveSite({
+                orderId: this.selectedBso.id,
+                site: {
+                    id: site.id,
+                    displayName: site.displayName,
+                    addressId: site.addressId,
+                    contactId: site.contactId,
+                    contactPhone: site.contactPhone,
+                    doNotDeliverBefore: site.doNotDeliverBefore || null,
+                    blackoutStart: site.blackoutStart || null,
+                    blackoutEnd: site.blackoutEnd || null,
+                    fiscalYearEnd: site.fiscalYearEnd || null,
+                    roomOfChoice: site.roomOfChoice || null,
+                    floorNumber: site.floorNumber ?? null,
+                },
+                quantities: this.quantityInputs(),
+                testUserId: this.testUserId,
+            });
+            if (result.missingAddressDetails.length) {
+                this.missingAddressDetails = result.missingAddressDetails;
+                return;
+            }
+            this.replaceSite(site.id, {
+                ...site, id: result.siteId, status: result.status, confirmed: true, configured: true, editable: true,
+            });
+            this.ordersStale = true;
+            this.statusMessage = { text: `“${site.displayName}” details are saved.`, tone: 'success' };
+            this.drawerOpen = false;
+            this.activeSite = null;
+        } catch (error) {
+            this.siteSaveError = error?.body?.message || SAVE_ERROR;
+        } finally {
+            this.isSaving = false;
+        }
+    }
+
+    /** Swaps a site in the grid, moving its quantities when a new site gets its saved Id. */
+    replaceSite(oldId, site) {
+        this.sites = this.sites.map((s) => (s.id === oldId ? site : s));
+        if (oldId !== site.id) {
+            const moved = {};
+            Object.entries(this.quantities).forEach(([key, value]) => {
+                moved[key.endsWith(`-${oldId}`) ? key.replace(`-${oldId}`, `-${site.id}`) : key] = value;
+            });
+            this.quantities = moved;
+        }
     }
 
 
@@ -884,15 +1179,56 @@ export default class OrderAllocationManager extends LightningElement {
     // Handlers — Submit Modal
     // ============================================================
 
-    handleSaveDraft() {
-        this.dispatchEvent(new ShowToastEvent({
-            title:   'Draft Saved',
-            message: 'Your allocation quantities have been saved.',
-            variant: 'success',
-        }));
+    /** Saves every quantity, new site and removal, then reloads the order. */
+    async handleSaveDraft() {
+        if (this.isSaving) return;
+        this.isSaving = true;
+        this.statusMessage = null;
+        try {
+            const detail = await saveDraft({ draft: this.buildDraft(), testUserId: this.testUserId });
+            this.applySavedDetail(detail);
+            this.statusMessage = { text: 'Your draft is saved.', tone: 'success' };
+        } catch (error) {
+            this.statusMessage = { text: error?.body?.message || SAVE_ERROR, tone: 'error' };
+        } finally {
+            this.isSaving = false;
+        }
+    }
+
+    /** The grid as the server expects it for Save draft and Submit order. */
+    buildDraft() {
+        return {
+            orderId: this.selectedBso.id,
+            sites: this.sites.map((site) => ({ id: site.id, displayName: site.displayName })),
+            quantities: this.quantityInputs(),
+            removedSiteIds: this.removedSiteIds,
+            loadedAt: this.loadedAt,
+        };
+    }
+
+    /** Non-zero grid cells; keys are "productId-siteId" (Ids and temporary ids have no hyphens). */
+    quantityInputs() {
+        return Object.entries(this.quantities)
+            .filter(([, quantity]) => quantity > 0)
+            .map(([key, quantity]) => {
+                const [productId, siteId] = key.split('-');
+                return { productId, siteId, quantity };
+            });
+    }
+
+    /** Reloads the grid after a save and keeps the header's status current. */
+    applySavedDetail(detail) {
+        this.initializeTableData(detail);
+        this.selectedBso = {
+            ...this.selectedBso,
+            allocationStatus: detail.order.allocationStatus,
+            statusBadgeClass: this.getStatusBadgeClass(detail.order.allocationStatus),
+        };
+        this.ordersStale = true;
     }
 
     handleSubmitClick() {
+        this.submitProblems = [];
         this.showSubmitModal = true;
     }
 
@@ -907,14 +1243,62 @@ export default class OrderAllocationManager extends LightningElement {
         }
     }
 
-    handleConfirmSubmit() {
-        this.showSubmitModal = false;
-        this.dispatchEvent(new ShowToastEvent({
-            title:   'Order Submitted',
-            message: 'Your allocation request has been submitted successfully.',
-            variant: 'success',
-        }));
-        this.currentView = 'list';
+    /** Saves the grid and submits it; when something blocks the submit, the modal lists it (the draft is saved). */
+    async handleConfirmSubmit() {
+        if (this.isSaving) return;
+        this.isSaving = true;
+        this.submitProblems = [];
+        try {
+            const result = await submitOrder({ draft: this.buildDraft(), testUserId: this.testUserId });
+            this.applySavedDetail(result.detail);
+            if (!result.submitted) {
+                this.submitProblems = result.problems;
+                return;
+            }
+            this.showSubmitModal = false;
+            this.handleBack();
+            this.statusMessage = { text: `Order ${result.detail.order.pqNumber} is submitted.`, tone: 'success' };
+        } catch (error) {
+            this.submitProblems = [error?.body?.message || SAVE_ERROR];
+        } finally {
+            this.isSaving = false;
+        }
+    }
+
+    // ============================================================
+    // Getters — Saving
+    // ============================================================
+
+    get statusMessageClass() {
+        return `alert status-banner ${this.statusMessage?.tone === 'error' ? 'alert_error' : 'alert_success'}`;
+    }
+
+    get hasMissingAddressDetails() {
+        return this.missingAddressDetails.length > 0;
+    }
+
+    get missingAddressDetailsText() {
+        return this.missingAddressDetails.join(', ');
+    }
+
+    get shippingAddressesUrl() {
+        return `${basePath || ''}/shipping-address`;
+    }
+
+    get hasSubmitProblems() {
+        return this.submitProblems.length > 0;
+    }
+
+    get saveSiteLabel() {
+        return this.isSaving ? 'Saving…' : 'Save';
+    }
+
+    get saveDraftLabel() {
+        return this.isSaving ? 'Saving…' : 'Save draft';
+    }
+
+    get submitDisabled() {
+        return this.hasSubmitErrors || this.isSaving;
     }
 
 

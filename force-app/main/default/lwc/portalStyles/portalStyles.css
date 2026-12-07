@@ -52,17 +52,22 @@
     color: var(--portal-text);
 }
 
-/* Page title = Theme panel Heading 1 */
+/* Page title (h2) and intro, measured from the Digital program access page (2026-12-07) */
 .page-title {
     margin: 0 0 0.25rem;
-    font-family: var(--dxp-s-text-heading-extra-large-font-family, inherit);
-    font-size: var(--dxp-s-text-heading-extra-large-font-size, 1.75rem);
-    font-weight: var(--dxp-s-text-heading-extra-large-font-weight, 400);
-    font-style: var(--dxp-s-text-heading-extra-large-font-style, normal);
-    line-height: var(--dxp-s-text-heading-extra-large-line-height, 1.25);
-    letter-spacing: var(--dxp-s-text-heading-extra-large-letter-spacing, normal);
-    text-transform: var(--dxp-s-text-heading-extra-large-text-transform, none);
-    color: var(--dxp-s-text-heading-extra-large-color, var(--portal-text));
+    font-family: "Benton Sans", arial, sans-serif;
+    font-size: 39.05px;
+    font-weight: 400;
+    line-height: 50.77px;
+    color: #20242f;
+}
+
+.page-description {
+    margin: 0.5rem 0 0;
+    font-family: "Benton Sans", arial, sans-serif;
+    font-size: 16px;
+    line-height: 24px;
+    color: #20242f;
 }
 
 /* Section headings = Theme panel Heading 4 */

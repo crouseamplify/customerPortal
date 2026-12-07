@@ -15,6 +15,8 @@ private class OrderAllocationControllerTest {
     private static final String PQ_HIDDEN = 'PQ HIDDEN';
     private static final String PQ_CLOSED = 'PQ CLOSED';
     private static final String PQ_OTHER_ACCOUNT = 'PQ OTHER ACCOUNT';
+    private static final String PQ_CHILD = 'PQ CHILD';
+    private static final String PQ_GRANDCHILD = 'PQ GRANDCHILD';
     private static final String SITE_IN_PROGRESS = 'Lower Campus';
     private static final String SITE_CANCELLED = 'Closed Campus';
     private static final String PRODUCT_ALLOCATED = 'Grade K Student Edition';
@@ -97,10 +99,117 @@ private class OrderAllocationControllerTest {
             statusByPq.put(order.pqNumber, order.allocationStatus);
         }
         Assert.areEqual(
-            new Set<String>{ PQ_OPEN, PQ_PROCESSING, PQ_NOT_STARTED }, statusByPq.keySet(),
-            'Hidden, closed and other-account orders are left out'
+            new Set<String>{ PQ_OPEN, PQ_PROCESSING, PQ_NOT_STARTED, PQ_HIDDEN }, statusByPq.keySet(),
+            'Closed and other-account orders are left out; hidden orders are listed as locked'
         );
         Assert.areEqual('Open', statusByPq.get(PQ_OPEN), 'Open request shows as Open');
+    }
+
+    @IsTest
+    static void shouldListAffiliatedAccountOrders_WhenUserHasAffiliation() {
+        useDistrictAccount();
+        OrderAllocationDataService.affiliatedAccountIdsOverride = new Set<Id>{ [SELECT Id FROM Account WHERE Name = :OTHER_DISTRICT].Id };
+
+        Test.startTest();
+        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null);
+        Test.stopTest();
+
+        findOrder(orders, PQ_OTHER_ACCOUNT);
+        Assert.areEqual(5, orders.size(), 'Own listed orders plus the affiliated account\'s order');
+    }
+
+    @IsTest
+    static void shouldShowAccountSitesAndLastUpdated_WhenLoadingOrders() {
+        useDistrictAccount();
+        Datetime updatedAt = Datetime.now();
+        update new Blanket_Sales_Orders__c(Id = orderId(PQ_OPEN), Latest_Portal_Update_Timestamp__c = updatedAt);
+        Blanket_Sales_Orders__c saved = [
+            SELECT Account_Name_Text__c,
+                (SELECT Total_Order_Allocations__c FROM Order_Allocation_Requests__r)
+            FROM Blanket_Sales_Orders__c WHERE Id = :orderId(PQ_OPEN)
+        ];
+
+        Test.startTest();
+        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null);
+        Test.stopTest();
+
+        OrderAllocationController.OrderSummary order = findOrder(orders, PQ_OPEN);
+        Assert.areEqual(saved.Account_Name_Text__c, order.accountName, 'Account name from the order');
+        Assert.areEqual(saved.Order_Allocation_Requests__r[0].Total_Order_Allocations__c?.intValue() ?? 0, order.siteCount,
+            'Site count from the latest request');
+        Assert.areEqual(updatedAt, order.lastUpdated, 'Last portal update');
+        Assert.areEqual(0, findOrder(orders, PQ_NOT_STARTED).siteCount, 'No request means no sites');
+    }
+
+    @IsTest
+    static void shouldOnlyUseOwnHierarchy_WhenUserHasNoContact() {
+        Id otherDistrictId = [SELECT Id FROM Account WHERE Name = :OTHER_DISTRICT].Id;
+
+        Test.startTest();
+        Set<Id> scope = OrderAllocationDataService.getScopeAccountIds(
+            UserInfo.getUserId(), OrderAllocationDataService.getHierarchyAccountIds(otherDistrictId));
+        Set<Id> affiliated = OrderAllocationDataService.getAffiliatedAccountIds(UserInfo.getUserId());
+        Test.stopTest();
+
+        Assert.areEqual(new Set<Id>{ otherDistrictId }, scope, 'Internal users (no contact) have no affiliations');
+        Assert.isTrue(affiliated.isEmpty(), 'No contact means no affiliations');
+    }
+
+    @IsTest
+    static void shouldListOrdersBelowUsersAccount_WhenAccountHasChildren() {
+        useDistrictAccount();
+        Id districtId = [SELECT Id FROM Account WHERE Name = :DISTRICT].Id;
+        Account school = new Account(Name = 'Child School', ParentId = districtId);
+        insert school;
+        Account classroom = new Account(Name = 'Grandchild Program', ParentId = school.Id);
+        insert classroom;
+        insert new List<Blanket_Sales_Orders__c>{ buildOrder(school.Id, PQ_CHILD), buildOrder(classroom.Id, PQ_GRANDCHILD) };
+
+        Test.startTest();
+        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null);
+        Test.stopTest();
+
+        Assert.areEqual(school.Id, findOrder(orders, PQ_CHILD).accountId, 'Child account orders are listed with their account');
+        findOrder(orders, PQ_GRANDCHILD);
+    }
+
+    @IsTest
+    static void shouldNotListParentOrders_WhenUserIsOnChildAccount() {
+        Id districtId = [SELECT Id FROM Account WHERE Name = :DISTRICT].Id;
+        Account school = new Account(Name = 'Child School', ParentId = districtId);
+        insert school;
+        OrderAllocationDataService.accountIdOverride = school.Id;
+
+        Test.startTest();
+        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null);
+        Test.stopTest();
+
+        Assert.isTrue(orders.isEmpty(), 'The hierarchy only goes down, not up');
+    }
+
+    @IsTest
+    static void shouldLockWithAdjustmentReason_WhenHiddenFromCustomer() {
+        useDistrictAccount();
+
+        Test.startTest();
+        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null);
+        Test.stopTest();
+
+        Assert.areEqual('Adjustment in progress', findOrder(orders, PQ_HIDDEN).lockReason, 'Hidden orders show as locked');
+        Assert.isNull(findOrder(orders, PQ_OPEN).lockReason, 'Other orders aren\'t locked');
+    }
+
+    @IsTest
+    static void shouldLockWithReturnReasonAndReadOnlyGrid_WhenRmaInProgress() {
+        useDistrictAccount();
+        update new Blanket_Sales_Orders__c(Id = orderId(PQ_OPEN), RMA_Status__c = 'RMA in Progress');
+
+        Test.startTest();
+        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_OPEN), null);
+        Test.stopTest();
+
+        Assert.areEqual('Return in progress', detail.order.lockReason, 'RMA in progress shows as a return');
+        Assert.isFalse(detail.canEdit, 'Locked orders are read-only even while the request is Open');
     }
 
     @IsTest
@@ -204,14 +313,14 @@ private class OrderAllocationControllerTest {
     }
 
     @IsTest
-    static void shouldReturnEmptyGrid_WhenOrderHasNoRequest() {
+    static void shouldReturnEditableEmptyGrid_WhenOrderHasNoRequest() {
         useDistrictAccount();
 
         Test.startTest();
         OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_NOT_STARTED), null);
         Test.stopTest();
 
-        Assert.isFalse(detail.canEdit, 'Nothing to edit without a request');
+        Assert.isTrue(detail.canEdit, 'Not started orders are editable; the first save creates the request');
         Assert.isTrue(detail.sites.isEmpty(), 'No sites without a request');
     }
 

@@ -7,12 +7,12 @@
         </template>
 
         <template lwc:if={loadError}>
-            <h1 class="page-title">Shipment status</h1>
+            <h2 class="page-title">Shipment status</h2>
             <div class="message" role="alert">{loadError}</div>
         </template>
 
         <template lwc:if={isNotFound}>
-            <h1 class="page-title">Shipment status</h1>
+            <h2 class="page-title">Shipment status</h2>
             <div class="empty">
                 <lightning-icon icon-name="utility:search" size="medium" alternative-text=""></lightning-icon>
                 <h2 class="empty__title">We couldn’t find this order</h2>
@@ -24,7 +24,7 @@
         <template lwc:if={isFound}>
             <!-- Header: title and order summary -->
             <header class="head">
-                <h1 class="page-title head__title">Shipment status</h1>
+                <h2 class="page-title head__title">Shipment status</h2>
                 <div class="sum"><span class="sum__label">Quote number</span><span class="sum__value">{quoteNumber}</span></div>
                 <div class="sum"><span class="sum__label">Account</span><span class="sum__value">{accountName}</span></div>
                 <div class="sum"><span class="sum__label">Customer PO</span><span class="sum__value">{customerPo}</span></div>

@@ -48,65 +48,120 @@
     font-size: 0.875rem;
 }
 
+/* Save results: banner above the grid or list, and errors in the panel and submit modal */
+.status-banner { margin: 0 0 1rem; }
+
+.alert_success {
+    background: var(--portal-success-lightest);
+    border: 1px solid color-mix(in srgb, var(--portal-success) 35%, #fff);
+    color: var(--portal-success-dark);
+}
+
+.alert_error {
+    background: color-mix(in srgb, var(--portal-destructive) 8%, #fff);
+    border: 1px solid color-mix(in srgb, var(--portal-destructive) 30%, #fff);
+    color: var(--portal-text);
+}
+
+.alert_error a { color: var(--portal-brand); text-decoration: underline; }
+
+.submit-problems {
+    margin: 0.25rem 0 0;
+    padding-left: 1.25rem;
+    list-style: disc;
+}
+
+.plain-button:disabled,
+.btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
 .oam-page-header {
     margin-bottom: 1.25rem;
     padding-bottom: 1rem;
     border-bottom: 1px solid #e9e9e9;
 }
 
-/* Manage Orders: the card below carries the structure, so no rule under the title */
-.oam-page-header_plain {
-    padding-bottom: 0;
-    border-bottom: 0;
-}
 
 
 /* ============================================================
    BSO List — table in a card. Values measured from the site's
    "Programs at a glance" table (computed styles, 16px base).
    ============================================================ */
+/* No card around the list: the table sits on the page, as on Digital program access */
 .list-card {
     margin-top: 1.25rem;
-    padding: 16px 28px 12px;
-    background: #fff;
-    border: 1px solid #e9e9e9;
-    border-radius: 12px;
-    box-shadow: var(--portal-shadow-basic);
 }
 
+/* Values below measured from the Digital program access table (2026-12-07) */
 .order-table {
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;
-    font-size: 0.85rem;
-    color: var(--portal-grey-05);
+    font-size: 14px;
+    line-height: 22.4px;
+    color: #20242f;
 }
 
 .order-table th {
-    padding: 12px 10px;
-    border-bottom: 2px solid #464646;
-    font-size: 0.85rem;
-    font-weight: 700;
+    padding: 10px 12px;
+    border-bottom: 1px solid #20242f;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
     text-align: left;
-    color: var(--portal-grey-05);
+    color: #20242f;
 }
 
-.col-order  { width: 28%; }
-.col-po     { width: 24%; }
-.col-end    { width: 16%; }
-.col-status { width: 18%; }
+/* Sortable headers: the whole label is the button; the arrow shows on the sorted column, or on hover/focus */
+.sort-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.sort-icon {
+    --slds-c-icon-color-foreground-default: var(--portal-grey-05);
+    opacity: 0;
+}
+
+.sort-icon_active,
+.sort-button:hover .sort-icon,
+.sort-button:focus-visible .sort-icon {
+    opacity: 1;
+}
+
+.col-order   { width: 15%; }
+.col-account { width: 19%; }
+.col-po      { width: 15%; }
+.col-sites   { width: 8%; }
+.col-end     { width: 11%; }
+.col-updated { width: 11%; }
+.col-status  { width: 14%; }
 
 /* Grey group row: subject pill and count, round caret button on the right */
 .group-row td {
     padding: 0;
-    background: var(--portal-grey-01);
-    border-bottom: 1px solid #e9e9e9;
+    background: #f6f6f6;
+    border-bottom: 1px solid #bdbdbd;
 }
 
 .group-toggle {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     width: 100%;
     padding: 10px 18px;
     border: 0;
@@ -124,9 +179,9 @@
 }
 
 .group-count {
-    font-size: 0.651rem;
+    font-size: 14px;
     line-height: 20px;
-    color: var(--portal-text-secondary);
+    color: #444c63;
 }
 
 .group-caret {
@@ -149,9 +204,9 @@
     display: inline-flex;
     align-items: center;
     height: 24px;
-    padding: 0 7.8px;
-    border-radius: 13px;
-    font-size: 0.651rem;
+    padding: 0 10.5px;
+    border-radius: 17.5px;
+    font-size: 14px;
     font-weight: 500;
     line-height: 20px;
     white-space: nowrap;
@@ -164,10 +219,43 @@
 
 /* Order rows: bold value, small secondary line under it */
 .order-row td {
-    padding: 12px 10px;
+    padding: 12px 12px 12px 8px;
     border-bottom: 1px solid #e9e9e9;
     vertical-align: top;
     overflow-wrap: anywhere;
+}
+
+/* Locked orders (Amplify is updating them): the notice sits under the row, as part of it */
+.order-row_locked td {
+    border-bottom: 0;
+}
+
+.lock-row td {
+    padding: 0 12px 12px 8px;
+    border-bottom: 1px solid #e9e9e9;
+}
+
+.lock-notice,
+.lock-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+}
+
+.lock-notice {
+    margin: 0;
+}
+
+.lock-banner {
+    margin: 0 0 1rem;
+}
+
+/* The reason leads the sentence (portalStyles puts .alert strong on its own line) */
+.lock-notice strong,
+.lock-banner strong {
+    display: inline;
+    margin: 0;
 }
 
 tbody:last-child .order-row:last-child td {
@@ -175,10 +263,23 @@ tbody:last-child .order-row:last-child td {
 }
 
 .cell-primary {
-    font-size: 0.85rem;
-    font-weight: 700;
-    line-height: 18.4px;
-    color: var(--portal-grey-05);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+    color: #20242f;
+}
+
+/* Program chips under the order number when grouped by account */
+.row-programs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+/* The order number leads the row, like the reference's category label */
+.col-order .cell-primary {
+    font-weight: 500;
 }
 
 .cell-secondary {
@@ -217,8 +318,13 @@ tbody:last-child .order-row:last-child td {
     text-decoration: none;
 }
 
-.plain-button_link:hover,
-.plain-button_link:visited {
+/* The site styles links (berry, underlined on hover/visited); keep Track Shipment identical to the buttons */
+a.plain-button_link,
+a.plain-button_link:link,
+a.plain-button_link:visited,
+a.plain-button_link:hover,
+a.plain-button_link:active,
+a.plain-button_link:focus {
     color: var(--portal-grey-05);
     text-decoration: none;
 }
@@ -241,11 +347,21 @@ tbody:last-child .order-row:last-child td {
     vertical-align: middle;
 }
 
-/* Narrow: drop the end date column */
+/* Medium: drop the date columns */
+@container (max-width: 900px) {
+    .col-end, .col-updated { display: none; }
+    .col-order   { width: 20%; }
+    .col-account { width: 26%; }
+    .col-po      { width: 20%; }
+    .col-sites   { width: 12%; }
+    .col-status  { width: 22%; }
+}
+
+/* Narrow: also drop account and site count */
 @container (max-width: 560px) {
-    .col-end { display: none; }
-    .col-order { width: 32%; }
-    .col-po    { width: 30%; }
+    .col-account, .col-sites { display: none; }
+    .col-order  { width: 32%; }
+    .col-po     { width: 30%; }
     .col-status { width: 38%; }
 }
 
@@ -370,6 +486,220 @@ tbody:last-child .order-row:last-child td {
     align-items: flex-end;
     gap: 0.75rem;
     flex: 1;
+}
+
+/* Filter dropdowns, measured from Digital program access: 40px, #bdbdbd border, 6.4px radius, caret on the
+   right. They hug their content (a native select sizes to its longest option); long account names are capped. */
+.list-filter {
+    position: relative;
+    max-width: 100%;
+}
+
+.list-filter_account .filter-select {
+    max-width: 280px;
+}
+
+@container (max-width: 560px) {
+    .list-filter_account .filter-select { max-width: 100%; }
+}
+
+.filter-select {
+    width: auto;
+    max-width: 100%;
+    height: 40px;
+    padding: 0 36px 0 16px;
+    border: 1px solid #bdbdbd;
+    border-radius: 6.4px;
+    background: #fff;
+    font-family: "Benton Sans", arial, sans-serif;
+    font-size: 16px;
+    line-height: 25.6px;
+    color: #20242f;
+    text-overflow: ellipsis;
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+}
+
+.filter-select:focus {
+    outline: 3px solid var(--portal-focus-ring);
+    outline-offset: 1px;
+}
+
+.filter-select__caret {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    display: flex;
+    transform: translateY(-50%);
+    pointer-events: none;
+    --slds-c-icon-color-foreground-default: #20242f;
+}
+
+/* Manage Orders toolbar: labeled search + filters on the left, Group by on the right (as on Digital program access) */
+.list-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.toolbar-label {
+    margin: 0 0 0.5rem;
+    font-size: 14px;
+    line-height: 20px;
+    color: #20242f;
+}
+
+.list-toolbar__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.list-toolbar .search-wrapper {
+    width: 360px;
+    max-width: 100%;
+}
+
+/* Search box, measured from Digital program access: the container carries the border, the input is bare */
+.search-box {
+    display: flex;
+    align-items: center;
+    height: 40px;
+    border: 1px solid #bdbdbd;
+    border-radius: 6.4px;
+    background: #fff;
+}
+
+.search-box:focus-within {
+    outline: 3px solid var(--portal-focus-ring);
+    outline-offset: 1px;
+}
+
+.search-box__icon {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin-left: 12px;
+    --slds-c-icon-color-foreground-default: #444c63;
+}
+
+.search-box__input {
+    flex: 1;
+    min-width: 0;
+    height: 38px;
+    padding: 0 16px 0 6px;
+    border: 0;
+    background: transparent;
+    font-family: "Benton Sans", arial, sans-serif;
+    font-size: 16px;
+    line-height: 25.6px;
+    color: #20242f;
+}
+
+.search-box__input:focus {
+    outline: none;
+}
+
+.search-box__input::placeholder {
+    font-style: italic;
+    color: #444c63;
+    opacity: 1;
+}
+
+.list-toolbar__group {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+/* Segmented control: grey track, white pill on the chosen option */
+.segmented {
+    display: inline-flex;
+    padding: 3.5px;
+    border-radius: 999px;
+    background: #e9e9e9;
+}
+
+.segment {
+    height: 32px;
+    padding: 0 10.5px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 22.4px;
+    color: #20242f;
+    cursor: pointer;
+}
+
+.segment_active {
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+.segment:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--portal-focus-ring);
+}
+
+/* Count on the left, Expand all / Collapse all on the right */
+.list-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 1.25rem 0 0;
+    font-size: 12.25px;
+    line-height: 17.15px;
+    color: #20242f;
+}
+
+.text-button {
+    padding: 2px 4px;
+    border: 0;
+    border-radius: 3px;
+    background: none;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    color: #9c0d63;
+    cursor: pointer;
+}
+
+.text-button:hover {
+    text-decoration: underline;
+}
+
+.text-button:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--portal-focus-ring);
+}
+
+.list-meta + .list-card {
+    margin-top: 0.75rem;
+}
+
+.no-match {
+    padding: 1.5rem 0;
+    text-align: center;
+    color: var(--portal-grey-05);
+}
+
+@container (max-width: 560px) {
+    .list-toolbar__filters,
+    .list-toolbar .list-filter,
+    .list-toolbar .filter-select,
+    .list-toolbar .search-wrapper { width: 100%; }
+    .list-toolbar__group { align-items: flex-start; }
 }
 
 .search-wrapper { width: 260px; }
@@ -1061,4 +1391,9 @@ tbody:last-child .order-row:last-child td {
     padding: 0.875rem 1.25rem;
     border-top: 1px solid var(--portal-border);
     background: var(--portal-grey-01);
+}
+
+/* Keeps a phrase on one line; the text wraps only between phrases */
+.nowrap {
+    white-space: nowrap;
 }
