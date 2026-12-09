@@ -422,6 +422,19 @@ private class OrderAllocationControllerTest {
     }
 
     @IsTest
+    static void shouldRankByLowestGrade_WhenProductHasGrades() {
+        Assert.areEqual(0, OrderAllocationController.gradeRank('3;K;1'), 'Lowest grade wins; K is 0');
+        Assert.areEqual(-1, OrderAllocationController.gradeRank('Pre K;K'), 'Pre K comes before K');
+        Assert.areEqual(12, OrderAllocationController.gradeRank('12'), 'Numbered grades rank by number');
+    }
+
+    @IsTest
+    static void shouldHaveNoGradeRank_WhenProductHasNoGrade() {
+        Assert.isNull(OrderAllocationController.gradeRank(null), 'No grade level');
+        Assert.isNull(OrderAllocationController.gradeRank('Adult'), 'Values that aren\'t grades are ignored');
+    }
+
+    @IsTest
     static void shouldBeShipped_WhenSubmittedRequestHasShipmentLink() {
         Assert.isTrue(OrderAllocationController.isShipped('Sync Completed', 'link', '0426179559435853110605'),
             'A submitted request with a shipment link has shipped');

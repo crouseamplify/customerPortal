@@ -417,7 +417,17 @@ a.plain-button_link:focus {
 .breadcrumb-sep     { color: var(--portal-muted); }
 .breadcrumb-current { color: var(--portal-text); font-weight: 500; }
 
+/* Order page title (the PQ number) sits between the breadcrumb and the summary */
+.order-title {
+    margin: 0.5rem 0 0;
+}
+
+.order-programs {
+    margin-top: 0.5rem;
+}
+
 .bso-summary-bar {
+    margin-top: 1rem;
     display: flex;
     gap: 2rem;
     flex-wrap: wrap;
@@ -431,16 +441,18 @@ a.plain-button_link:focus {
 }
 
 .summary-label {
-    font-size: 0.6875rem;
+    font-size: 12.25px;
+    line-height: 17.15px;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--portal-text-secondary);
-    font-weight: 600;
+    letter-spacing: 0.7px;
+    color: #444c63;
+    font-weight: 500;
 }
 
 .summary-value {
-    font-size: 0.875rem;
-    color: var(--portal-text);
+    font-size: 14px;
+    line-height: 20px;
+    color: #20242f;
     font-weight: 500;
 }
 
@@ -448,14 +460,10 @@ a.plain-button_link:focus {
 /* ============================================================
    Manager Body  (table + drawer side-by-side)
    ============================================================ */
-/* One white card for the table and drawer, like the site's table cards */
+/* No card: the table sits on the page like the orders list. Still the positioning box for the Site Details sheet. */
 .manager-body {
     position: relative;
     display: flex;
-    background: #fff;
-    border: 1px solid #e9e9e9;
-    border-radius: 12px;
-    box-shadow: var(--portal-shadow-basic);
     overflow: hidden;
     min-height: 400px;
 }
@@ -463,7 +471,7 @@ a.plain-button_link:focus {
 .table-section {
     flex: 1;
     min-width: 0;
-    padding: 16px 20px 12px;
+    padding: 0;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -702,6 +710,17 @@ a.plain-button_link:focus {
     .list-toolbar__group { align-items: flex-start; }
 }
 
+/* Order page toolbar: same labeled search + filter as the orders list, Add site on the right */
+.grid-toolbar {
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+}
+
+.grid-search {
+    width: 360px;
+    max-width: 100%;
+}
+
 .search-wrapper { width: 260px; }
 .filter-wrapper { width: 200px; }
 
@@ -723,8 +742,9 @@ a.plain-button_link:focus {
     border-collapse: separate;
     border-spacing: 0;
     table-layout: auto;
-    font-size: 0.85rem;
-    color: var(--portal-grey-05);
+    font-size: 14px;
+    line-height: 20px;
+    color: #20242f;
 }
 
 /* Sticky header */
@@ -783,22 +803,26 @@ a.plain-button_link:focus {
 .col-isbn    { min-width: 130px; }
 .col-number  { text-align: right; white-space: nowrap; }
 .col-input   { width: 180px; min-width: 180px; }
-.col-remaining-header { font-weight: 700; }
+
 
 /* Header row 1 — site names; the fixed columns span both header rows */
+/* Column headers match the orders list: 14px, 500, uppercase, 0.7px spacing (site names keep their case) */
 .site-header-row th {
-    padding: 12px 10px 6px;
+    padding: 10px 12px 6px;
     background: #fff;
-    font-weight: 700;
-    font-size: 0.85rem;
+    font-weight: 500;
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
     text-align: left;
-    color: var(--portal-grey-05);
+    color: #20242f;
     vertical-align: bottom;
 }
 
 .site-header-row th[rowspan] {
-    padding-bottom: 12px;
-    border-bottom: 2px solid #464646;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #20242f;
 }
 
 .site-header-row th.col-number {
@@ -812,12 +836,14 @@ a.plain-button_link:focus {
 
 /* Header row 2 — "Assigned" label, with the dark rule under the header */
 .col-label-row th {
-    padding: 0 10px 8px;
+    padding: 0 12px 8px;
     background: #fff;
-    border-bottom: 2px solid #464646;
-    font-size: 0.7229rem;
-    font-weight: 400;
-    color: var(--portal-text-secondary);
+    border-bottom: 1px solid #20242f;
+    font-size: 12.25px;
+    font-weight: 500;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    color: #444c63;
     text-align: center;
 }
 
@@ -827,7 +853,7 @@ a.plain-button_link:focus {
 
 /* Product rows */
 .product-row td {
-    padding: 10px;
+    padding: 12px 12px 12px 8px;
     border-bottom: 1px solid #e9e9e9;
     vertical-align: middle;
 }
@@ -844,9 +870,9 @@ a.plain-button_link:focus {
 }
 
 .product-name {
-    font-weight: 700;
-    line-height: 18.4px;
-    color: var(--portal-grey-05);
+    font-weight: 500;
+    line-height: 20px;
+    color: #20242f;
 }
 
 .product-meta-row {
@@ -858,9 +884,9 @@ a.plain-button_link:focus {
 
 .product-program-label,
 .product-isbn-inline {
-    font-size: 0.7229rem;
-    line-height: 15px;
-    color: var(--portal-text-secondary);
+    font-size: 12.25px;
+    line-height: 17.15px;
+    color: #444c63;
 }
 
 .product-isbn-inline::before {
@@ -953,9 +979,9 @@ a.plain-button_link:focus {
     border: none;
     cursor: pointer;
     font: inherit;
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: var(--portal-grey-05);
+    font-size: 14px;
+    font-weight: 500;
+    color: #20242f;
     padding: 0;
     text-align: center;
     line-height: 1.2;
@@ -1068,13 +1094,14 @@ a.plain-button_link:focus {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.5rem 0.25rem 0.25rem;
+    padding: 0.75rem 0 0;
     flex-shrink: 0;
 }
 
 .product-count {
-    font-size: 0.7229rem;
-    color: var(--portal-text-secondary);
+    font-size: 12.25px;
+    line-height: 17.15px;
+    color: #20242f;
 }
 
 .page-size-picker {

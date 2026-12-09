@@ -196,7 +196,8 @@ public without sharing class OrderAllocationDataService {
      */
     public static List<Blanket_Sales_Order_Product__c> getProducts(Id orderId) {
         return [
-            SELECT Id, Product_Name__c, Product_ISBN__c, ISBN__c, Program__c, Available_Quantity_Calculated__c, Product_ID__c
+            SELECT Id, Product_Name__c, Product_ISBN__c, ISBN__c, Program__c, Available_Quantity_Calculated__c, Product_ID__c,
+                Product_ID__r.Grade_Level__c
             FROM Blanket_Sales_Order_Product__c
             WHERE Blanket_Sales_Order__c = :orderId
                 AND (Remaining_Quantity__c > 0 OR Remaining_Quantity__c = null)

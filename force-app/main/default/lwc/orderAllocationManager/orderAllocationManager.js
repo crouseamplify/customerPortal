@@ -171,6 +171,7 @@ export default class OrderAllocationManager extends LightningElement {
     // --- BSO List ---
     // Manage Orders grouping: 'program' or 'account'; collapsed groups are kept as "groupBy:key"
     orderGroupBy = 'program';
+    productSortBy = 'product';
     collapsedGroupKeys = [];
 
     // --- Table ---
@@ -379,10 +380,9 @@ export default class OrderAllocationManager extends LightningElement {
             acc[`${cell.productId}-${cell.siteId}`] = cell.quantity;
             return acc;
         }, {});
-        this.filteredProducts = [...this.products];
         this.searchTerm = '';
         this.programFilter = '';
-        this.currentPage = 1;
+        this.applyFilters();
         this.siteCounter = this.sites.length + 1;
         this.setUpFirstSite(detail);
     }
@@ -595,6 +595,10 @@ export default class OrderAllocationManager extends LightningElement {
         return this.allGroupsExpanded ? 'Collapse all' : 'Expand all';
     }
 
+    get sortByProductPressed() { return String(this.productSortBy === 'product'); }
+    get sortByGradePressed()   { return String(this.productSortBy === 'grade'); }
+    get sortByProductClass()   { return `segment${this.productSortBy === 'product' ? ' segment_active' : ''}`; }
+    get sortByGradeClass()     { return `segment${this.productSortBy === 'grade' ? ' segment_active' : ''}`; }
     get isGroupedByAccount() { return this.orderGroupBy === 'account'; }
     get groupByProgramPressed() { return String(this.orderGroupBy === 'program'); }
     get groupByAccountPressed() { return String(this.orderGroupBy === 'account'); }
@@ -697,10 +701,14 @@ export default class OrderAllocationManager extends LightningElement {
     get filteredProductCount() { return this.filteredProducts.length; }
     get totalProductCount()    { return this.products.length; }
 
+    get productProgramSelectOptions() {
+        return markSelected(this.programFilterOptions, this.programFilter);
+    }
+
     get programFilterOptions() {
         const programs = [...new Set(this.products.map(p => p.program))];
         return [
-            { label: 'All Programs', value: '' },
+            { label: 'All programs', value: '' },
             ...programs.map(p => ({ label: p, value: p })),
         ];
     }
@@ -774,7 +782,7 @@ export default class OrderAllocationManager extends LightningElement {
             const detail = await getOrderDetail({ orderId: bsoId, testUserId: this.testUserId });
             this.selectedBso = {
                 ...this.orders.find((order) => order.id === bsoId),
-                customerQuote: detail.order.customerQuote || NOT_SET,
+                customerQuote: detail.order.customerQuote || '',
                 lockReason: detail.order.lockReason,
             };
             this.initializeTableData(detail);
@@ -856,18 +864,29 @@ export default class OrderAllocationManager extends LightningElement {
     }
 
     handleProgramFilter(event) {
-        this.programFilter = event.detail.value;
+        this.programFilter = event.target.value;
+        this.applyFilters();
+    }
+
+    handleProductSort(event) {
+        this.productSortBy = event.currentTarget.dataset.sort;
         this.applyFilters();
     }
 
     applyFilters() {
         const term    = this.searchTerm.trim().toLowerCase();
         const program = this.programFilter;
-        this.filteredProducts = this.products.filter(p => {
+        const matching = this.products.filter(p => {
             const matchesSearch  = !term    || p.name.toLowerCase().includes(term) || (p.isbn && p.isbn.toLowerCase().includes(term));
             const matchesProgram = !program || p.program === program;
             return matchesSearch && matchesProgram;
         });
+        // Products arrive sorted by name. By grade: lowest grade first, products with no grade last, name breaks ties.
+        if (this.productSortBy === 'grade') {
+            const rank = (p) => (p.gradeRank ?? Number.MAX_SAFE_INTEGER);
+            matching.sort((a, b) => rank(a) - rank(b) || (a.name || '').localeCompare(b.name || ''));
+        }
+        this.filteredProducts = matching;
         this.currentPage = 1;
     }
 

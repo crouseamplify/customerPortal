@@ -17,6 +17,7 @@ public with sharing class OrderAllocationController {
     private static final String STATUS_SHIPPED = 'Shipped';
     private static final String REQUEST_STATUS_CANCELLED = 'Cancelled';
     private static final String REQUEST_STATUS_OPEN = 'Open';
+    private static final Map<String, Integer> GRADE_RANKS = new Map<String, Integer>{ 'PRE K' => -1, 'PREK' => -1, 'K' => 0 };
     /** Statuses the portal shows as-is; any other request or site status shows as Processing. */
     private static final Set<String> SHOWN_STATUSES = new Set<String>{
         REQUEST_STATUS_OPEN, 'Submitted', 'New', 'In Progress', 'Confirmed'
@@ -352,6 +353,8 @@ public with sharing class OrderAllocationController {
         @AuraEnabled public String isbn;
         @AuraEnabled public String program;
         @AuraEnabled public Decimal available;
+        /** Lowest grade on the product (Pre K = -1, K = 0, then 1–12) for Sort by Grade; null when it has none. */
+        @AuraEnabled public Integer gradeRank;
 
         /**
          * @param product Queried order line
@@ -363,7 +366,27 @@ public with sharing class OrderAllocationController {
             this.isbn = product.Product_ISBN__c ?? product.ISBN__c;
             this.program = product.Program__c;
             this.available = (product.Available_Quantity_Calculated__c ?? 0) + savedQuantity;
+            this.gradeRank = gradeRank(product.Product_ID__r?.Grade_Level__c);
         }
+    }
+
+    /**
+     * The lowest grade in a Product2.Grade_Level__c value (multi-select, ";"-separated). Values that aren't a
+     * grade are ignored, so a product with no grade gets null and sorts last.
+     */
+    @TestVisible
+    private static Integer gradeRank(String gradeLevels) {
+        Integer lowest;
+        for (String grade : (gradeLevels ?? '').split(';')) {
+            Integer rank = GRADE_RANKS.get(grade.trim().toUpperCase());
+            if (rank == null && grade.trim().isNumeric()) {
+                rank = Integer.valueOf(grade.trim());
+            }
+            if (rank != null && (lowest == null || rank < lowest)) {
+                lowest = rank;
+            }
+        }
+        return lowest;
     }
 
     /** One site (Order_Allocation__c) column. */
