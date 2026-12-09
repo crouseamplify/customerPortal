@@ -1,5 +1,8 @@
 import { LightningElement, api } from 'lwc';
+import getAccountOptions from '@salesforce/apex/ShippingAddressController.getAccountOptions';
 import getAddresses from '@salesforce/apex/ShippingAddressController.getAddresses';
+import startTracking from '@salesforce/apex/ShippingAddressController.startTracking';
+import { buildTrackingContext } from 'c/portalTracking';
 import { errorMessage } from 'c/shippingAddressUtils';
 
 const VIEW = { LIST: 'list', ADD: 'add', EDIT: 'edit' };
@@ -15,9 +18,11 @@ export default class ShippingAddressManager extends LightningElement {
      * signed-in user's. Apex honors it only in a sandbox and only for internal users (see PortalTestUser).
      * Defaults to test user Courtney Ortega.
      */
-    @api testUserId = '005AK000008yTAeYAM';
+    @api testUserId;
 
     view = VIEW.LIST;
+    accountOptions = [];
+    accountId;
     addresses = [];
     isLoading = true;
     loadError;
@@ -27,7 +32,24 @@ export default class ShippingAddressManager extends LightningElement {
     banner;
 
     connectedCallback() {
-        this.loadAddresses();
+        this.loadAccounts();
+    }
+
+    /** Organization choices for the combobox (more than one account). */
+    get accountChoices() {
+        return this.accountOptions.map((option) => ({ label: option.name, value: option.id }));
+    }
+
+    get hasAccountChoice() {
+        return this.accountOptions.length > 1;
+    }
+
+    get singleAccountName() {
+        return this.accountOptions.length === 1 ? this.accountOptions[0].name : undefined;
+    }
+
+    get hasNoAccounts() {
+        return !this.isLoading && !this.loadError && this.accountOptions.length === 0;
     }
 
     get isList() {
@@ -43,23 +65,56 @@ export default class ShippingAddressManager extends LightningElement {
     }
 
     get showList() {
-        return !this.isLoading && !this.loadError;
+        return !this.isLoading && !this.loadError && Boolean(this.accountId);
     }
 
     get hasOpenOrderNote() {
         return Boolean(this.banner?.note);
     }
 
+    /** Loads the organizations the user can work in and opens the default one (their own account). */
+    async loadAccounts() {
+        this.isLoading = true;
+        this.loadError = undefined;
+        try {
+            this.accountOptions = await getAccountOptions({ testUserId: this.testUserId });
+            this.accountId = (this.accountOptions.find((option) => option.isDefault) ?? this.accountOptions[0])?.id;
+        } catch (error) {
+            this.loadError = errorMessage(error);
+        }
+        if (this.accountId) {
+            this.loadAddresses();
+        } else {
+            this.isLoading = false;
+        }
+    }
+
     async loadAddresses() {
         this.isLoading = true;
         this.loadError = undefined;
         try {
-            this.addresses = await getAddresses({ testUserId: this.testUserId });
+            this.addresses = await getAddresses({ accountId: this.accountId, testUserId: this.testUserId });
+            this.trackView();
         } catch (error) {
             this.loadError = errorMessage(error);
         } finally {
             this.isLoading = false;
         }
+    }
+
+    /** Logs "Shipping Address Viewed" each time the list shows (first load and every return). */
+    trackView() {
+        startTracking({ context: buildTrackingContext(), eventName: 'VIEWED', addressId: null, testUserId: this.testUserId })
+            .catch(() => {
+                // Tracking is best-effort and never blocks the list.
+            });
+    }
+
+    handleAccountChange(event) {
+        this.accountId = event.detail.value;
+        this.banner = undefined;
+        this.highlightId = undefined;
+        this.loadAddresses();
     }
 
     handleAdd() {

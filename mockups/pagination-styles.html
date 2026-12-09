@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pagination styles: compare</title>
+<style>
+:root {
+  --brand: #9c0d63; --brand-hover: #5e083b; --border: #dddbda; --muted: #706e6b; --text: #181818;
+  --surface-alt: #f3f3f3; --radius: 6px; --focus: rgba(156, 13, 99, .25);
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px; font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--text); background: #eef0f3; }
+h1 { font-size: 1.4rem; font-weight: 600; margin: 0 0 4px; }
+.intro { margin: 0 0 24px; color: #3e3e3c; font-size: .9rem; max-width: 80ch; }
+.option { background: #fff; border-radius: var(--radius); box-shadow: 0 2px 10px rgba(0,0,0,.08); padding: 20px; margin-bottom: 28px; max-width: 980px; }
+.option h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.option .where { margin: 0 0 6px; font-size: .8rem; color: var(--muted); }
+.option ul { margin: 0 0 14px; padding-left: 18px; font-size: .8rem; color: #3e3e3c; }
+.size-toggle { font-size: .75rem; color: var(--muted); margin-bottom: 8px; }
+.size-toggle button { font: inherit; border: 1px solid var(--border); background: #fff; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+.size-toggle button.on { background: var(--text); color: #fff; border-color: var(--text); }
+
+/* Shared table */
+.card { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+table { width: 100%; border-collapse: collapse; font-size: .8125rem; }
+th { text-align: left; font-weight: 600; font-size: .75rem; color: var(--muted); background: var(--surface-alt); padding: 8px 12px; border-bottom: 1px solid var(--border); }
+td { padding: 9px 12px; border-bottom: 1px solid #ecebea; }
+tr:last-child td { border-bottom: 0; }
+
+/* A. Shipping addresses (numbered pages) */
+.pager-a { display: flex; justify-content: space-between; align-items: center; padding: .6rem .75rem; border-top: 1px solid var(--border); font-size: .75rem; color: var(--muted); background: var(--surface-alt); }
+.pager-a nav { display: flex; gap: 4px; }
+.pager-a button { min-width: 1.8rem; height: 1.6rem; border: 1px solid var(--border); border-radius: 4px; background: #fff; font: inherit; color: var(--text); cursor: pointer; }
+.pager-a button:disabled { color: var(--muted); cursor: default; }
+.pager-a button.current { background: var(--brand); border-color: var(--brand); color: #fff; }
+.pager-a .gap { padding: 0 2px; align-self: center; }
+
+/* B. Order Allocation product table (chevrons + per page) */
+.pager-b { display: flex; justify-content: space-between; align-items: center; padding: .75rem .75rem; border-top: 1px solid var(--border); }
+.pager-b .count { font-size: 12.25px; color: #20242f; }
+.pager-b .per-page, .pager-b .controls { display: flex; align-items: center; gap: .375rem; }
+.pager-b label { font-size: .75rem; color: var(--muted); }
+.pager-b select { font-size: .75rem; border: 1px solid var(--border); border-radius: 4px; padding: .1rem .25rem; height: 24px; background: #fff; }
+.pager-b select:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 2px var(--focus); }
+.pager-b .chev { width: 24px; height: 24px; border: 0; background: none; font-size: 16px; line-height: 1; color: var(--text); cursor: pointer; border-radius: 4px; }
+.pager-b .chev:hover:not(:disabled) { background: var(--surface-alt); }
+.pager-b .chev:disabled { color: #c9c7c5; cursor: default; }
+.pager-b .page-label { font-size: .75rem; min-width: 72px; text-align: center; }
+
+/* C. Suggested combined: numbered pages + optional per page */
+.pager-c { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: .6rem .75rem; border-top: 1px solid var(--border); font-size: .75rem; color: var(--muted); background: var(--surface-alt); }
+.pager-c .left { display: flex; align-items: center; gap: 16px; }
+.pager-c label { display: flex; align-items: center; gap: .375rem; }
+.pager-c select { font-size: .75rem; border: 1px solid var(--border); border-radius: 4px; height: 1.6rem; padding: 0 .25rem; background: #fff; }
+.pager-c nav { display: flex; gap: 4px; }
+.pager-c button { min-width: 1.8rem; height: 1.6rem; border: 1px solid var(--border); border-radius: 4px; background: #fff; font: inherit; color: var(--text); cursor: pointer; }
+.pager-c button:disabled { color: var(--muted); cursor: default; }
+.pager-c button.current { background: var(--brand); border-color: var(--brand); color: #fff; }
+.pager-c .gap { padding: 0 2px; align-self: center; }
+</style>
+</head>
+<body>
+<h1>Pagination styles</h1>
+<p class="intro">The same 42 sample shipping addresses in each style. Click through the pages; use "Rows" to see how each style handles a short list (it fits on one page) and a long one (many pages).</p>
+
+<section class="option" id="a">
+  <h2>A. Numbered pages (Shipping addresses today)</h2>
+  <p class="where">shippingAddressList</p>
+  <ul>
+    <li>Fixed 10 per page; up to 5 page numbers plus ‹ ›.</li>
+    <li>Easy to jump to any page; hidden when everything fits on one page.</li>
+  </ul>
+  <div class="size-toggle">Rows: <button data-rows="42" class="on">42</button> <button data-rows="8">8</button> <button data-rows="230">230</button></div>
+  <div class="card"><table><thead><tr><th>Building</th><th>Type</th><th>City</th><th>Open orders</th></tr></thead><tbody></tbody></table><div class="pager-a"></div></div>
+</section>
+
+<section class="option" id="b">
+  <h2>B. Previous / next with page size (Order Allocation products today)</h2>
+  <p class="where">orderAllocationManager product table</p>
+  <ul>
+    <li>‹ › with "Page 1 of 2"; "Per page" picker (options as built today, including the 1 and 5 test values).</li>
+    <li>Compact; jumping to a far page takes several clicks. Always shown, even with one page.</li>
+  </ul>
+  <div class="size-toggle">Rows: <button data-rows="42" class="on">42</button> <button data-rows="8">8</button> <button data-rows="230">230</button></div>
+  <div class="card"><table><thead><tr><th>Building</th><th>Type</th><th>City</th><th>Open orders</th></tr></thead><tbody></tbody></table><div class="pager-b"></div></div>
+</section>
+
+<section class="option" id="c">
+  <h2>C. Suggested standard: numbered pages + optional page size</h2>
+  <p class="where">Proposed shared c-portal-pager</p>
+  <ul>
+    <li>A's numbered pages and range text, plus B's "Per page" picker (10, 25, 50, 100) where a table wants it.</li>
+    <li>Ellipses when there are many pages (1 … 4 5 6 … 23). Hidden when everything fits on one page at the smallest size.</li>
+  </ul>
+  <div class="size-toggle">Rows: <button data-rows="42" class="on">42</button> <button data-rows="8">8</button> <button data-rows="230">230</button></div>
+  <div class="card"><table><thead><tr><th>Building</th><th>Type</th><th>City</th><th>Open orders</th></tr></thead><tbody></tbody></table><div class="pager-c"></div></div>
+</section>
+
+<script>
+const NAMES = ['Brighton Elementary', 'Charleston Elementary', 'Derby Elementary', 'Francophone Charter', 'LEARN 6 North Chicago',
+  'LEARN 7', 'Lighthouse Campus', 'Lowell Elementary', 'Newport Town Elementary', 'North Country Union', 'Coventry Village',
+  'United for Success', 'Hunter Perkins', 'Oak Grove Middle', 'Harbor View High'];
+const TYPES = ['School', 'Warehouse', 'School District', 'Storage Unit'];
+const CITIES = ['Oakland', 'Chicago', 'Newport', 'Lowell', 'Derby Line', 'Island Pond'];
+const makeRows = (count) => Array.from({ length: count }, (_, i) => ({
+  name: `${NAMES[i % NAMES.length]}${i >= NAMES.length ? ' ' + (Math.floor(i / NAMES.length) + 1) : ''}`,
+  type: TYPES[i % TYPES.length], city: CITIES[i % CITIES.length], orders: i % 4 === 0 ? (i % 3) + 1 : 0
+}));
+const range = (page, size, total) => `${(page - 1) * size + 1}–${Math.min(page * size, total)} of ${total}`;
+
+/** Page buttons with ellipses: always first and last, plus a window around the current page. */
+function pageList(page, count, window = 1) {
+  if (count <= 7) return Array.from({ length: count }, (_, i) => i + 1);
+  const pages = [1];
+  const from = Math.max(2, page - window), to = Math.min(count - 1, page + window);
+  if (from > 2) pages.push('…');
+  for (let p = from; p <= to; p++) pages.push(p);
+  if (to < count - 1) pages.push('…');
+  pages.push(count);
+  return pages;
+}
+
+function setup(id, render) {
+  const section = document.getElementById(id);
+  const state = { rows: makeRows(42), page: 1, size: id === 'b' ? 25 : 10 };
+  const draw = () => {
+    const count = Math.max(1, Math.ceil(state.rows.length / state.size));
+    state.page = Math.min(state.page, count);
+    const start = (state.page - 1) * state.size;
+    section.querySelector('tbody').innerHTML = state.rows.slice(start, start + state.size)
+      .map((r) => `<tr><td>${r.name}</td><td>${r.type}</td><td>${r.city}</td><td>${r.orders || '–'}</td></tr>`).join('');
+    render(section.querySelector('[class^="pager"]'), state, count, draw);
+  };
+  section.querySelectorAll('.size-toggle button').forEach((btn) => btn.addEventListener('click', () => {
+    section.querySelectorAll('.size-toggle button').forEach((b) => b.classList.toggle('on', b === btn));
+    state.rows = makeRows(Number(btn.dataset.rows)); state.page = 1; draw();
+  }));
+  draw();
+}
+
+// A: as built in shippingAddressList (5 page buttons, no ellipses).
+setup('a', (el, s, count, draw) => {
+  el.style.display = count > 1 ? '' : 'none';
+  const first = Math.max(1, Math.min(s.page - 2, count - 4)), last = Math.min(count, first + 4);
+  let buttons = `<button ${s.page === 1 ? 'disabled' : ''} data-go="${s.page - 1}" aria-label="Previous page">‹</button>`;
+  for (let p = first; p <= last; p++) buttons += `<button class="${p === s.page ? 'current' : ''}" data-go="${p}">${p}</button>`;
+  buttons += `<button ${s.page === count ? 'disabled' : ''} data-go="${s.page + 1}" aria-label="Next page">›</button>`;
+  el.innerHTML = `<span>${range(s.page, s.size, s.rows.length)}</span><nav>${buttons}</nav>`;
+  el.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { s.page = Number(b.dataset.go); draw(); });
+});
+
+// B: as built in orderAllocationManager.
+setup('b', (el, s, count, draw) => {
+  const sizes = [1, 5, 10, 25, 50, 75, 100];
+  el.innerHTML = `<span class="count">${range(s.page, s.size, s.rows.length)} products</span>
+    <div class="per-page"><label for="ps-b">Per page:</label><select id="ps-b">${sizes.map((n) => `<option ${n === s.size ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+    <div class="controls"><button class="chev" ${s.page === 1 ? 'disabled' : ''} data-go="${s.page - 1}" title="Previous page">‹</button>
+    <span class="page-label">Page ${s.page} of ${count}</span>
+    <button class="chev" ${s.page === count ? 'disabled' : ''} data-go="${s.page + 1}" title="Next page">›</button></div>`;
+  el.querySelector('select').onchange = (e) => { s.size = Number(e.target.value); s.page = 1; draw(); };
+  el.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { s.page = Number(b.dataset.go); draw(); });
+});
+
+// C: suggested combined standard.
+setup('c', (el, s, count, draw) => {
+  const sizes = [10, 25, 50, 100];
+  el.style.display = s.rows.length > sizes[0] ? '' : 'none';
+  let buttons = `<button ${s.page === 1 ? 'disabled' : ''} data-go="${s.page - 1}" aria-label="Previous page">‹</button>`;
+  for (const p of pageList(s.page, count)) {
+    buttons += p === '…' ? '<span class="gap">…</span>'
+      : `<button class="${p === s.page ? 'current' : ''}" data-go="${p}" ${p === s.page ? 'aria-current="page"' : ''}>${p}</button>`;
+  }
+  buttons += `<button ${s.page === count ? 'disabled' : ''} data-go="${s.page + 1}" aria-label="Next page">›</button>`;
+  el.innerHTML = `<div class="left"><span>${range(s.page, s.size, s.rows.length)}</span>
+    <label>Per page <select>${sizes.map((n) => `<option ${n === s.size ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+    <nav aria-label="Pages">${buttons}</nav>`;
+  el.querySelector('select').onchange = (e) => { s.size = Number(e.target.value); s.page = 1; draw(); };
+  el.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { s.page = Number(b.dataset.go); draw(); });
+});
+</script>
+</body>
+</html>

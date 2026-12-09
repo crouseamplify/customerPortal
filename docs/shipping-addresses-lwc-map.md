@@ -101,7 +101,7 @@ Each piece works on its own: it takes `@api` inputs and reports back through eve
 
 ## Build order
 
-1. ✅ Apex: `ShippingAddressController` (`with sharing`, `@AuraEnabled`), `ShippingAddressDataService` (`without sharing`, system mode, scoped to the user's contact account or owned records, like the flows), `ShippingAddressControllerTest` (15 tests, 91% / 95% coverage). Deactivation is logged to tracking as "Shipping Address Edited", the same as the Edit flow.
+1. ✅ Apex: `ShippingAddressController` (`with sharing`, `@AuraEnabled`), `ShippingAddressDataService` (`without sharing`, system mode, scoped to the user's contact account or owned records, like the flows), `ShippingAddressControllerTest` (15 tests, 91% / 95% coverage). Portal tracking was redone on 2026-12-09 (shared `PortalTrackingService` and `c/portalTracking`); see `docs/superpowers/specs/2026-12-09-portal-lwc-tracking-design.md`.
 2. ✅ `shippingAddressList` + `shippingAddressManager`.
 3. ✅ `shippingAddressHoursPicker` + `shippingAddressDetailsForm`. The hours parser reads 28 of the 29 hours values in custportal.
 4. ✅ `shippingAddressEdit` (edit + complete modes) + `shippingAddressDeactivateModal`.
@@ -115,3 +115,12 @@ Supporting modules: `shippingAddressUtils` (icons, tracking context, trusted-mes
 These are informational and not part of this work:
 - The Add flow formula `f_validation_link` hard-codes a `sandboxpc` URL. It appears unused.
 - `genericAddrexx` doesn't check the origin of incoming messages and posts with target `'*'`.
+
+## Organization picker (interim, 2026-12-09)
+
+Until the external site passes the account in (see `docs/superpowers/specs/2026-12-09-affiliation-record-access-design.md`), `shippingAddressManager` shows an **Organization** picklist:
+
+- Choices: the user's contact account (always first, always the default) plus the account on **every** `Affiliations__c` record for the contact, any status (status data is inconsistent and will be cleaned up later). Each account appears once. One account shows as plain text; none shows "No organizations available".
+- The list shows only the selected account's addresses. The old "addresses I own" rule is gone. New addresses are saved under the selected account.
+- Every Apex call takes `accountId`, and `ShippingAddressDataService.useAccount` checks it against the user's choices before reading or writing.
+- PD Scheduling uses `useDefaultAccount()` (the contact's own account only). Order Allocation's own shipping address query is unchanged.

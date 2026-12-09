@@ -85,7 +85,7 @@
 
             <div class="footer">
                 <lightning-button label="Cancel" disabled={isBusy} onclick={handleCancel}></lightning-button>
-                <lightning-button variant="brand" label={saveLabel} disabled={isBusy} onclick={handleSave}></lightning-button>
+                <lightning-button variant="brand" label={saveLabel} disabled={isSaveDisabled} onclick={handleSave}></lightning-button>
             </div>
         </template>
     </div>

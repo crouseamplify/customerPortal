@@ -5,3 +5,56 @@
 .iframe {
     border: hidden;
 }
+/* Experience Builder stand-in: matches the Addrexx page layout (same height, fields and label style). */
+.preview {
+    position: relative;
+    height: 450px;
+    overflow: hidden;
+}
+
+.preview__field {
+    margin-bottom: 0.75rem;
+}
+
+.preview__label {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.875rem;
+    color: #3e3e3c;
+}
+
+.preview__input {
+    display: block;
+    height: 2rem;
+    border: 1px solid #c9c9c9;
+    border-radius: 0.25rem;
+    background: #ffffff;
+}
+
+.preview__stamp {
+    position: absolute;
+    top: 40%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-8deg);
+    padding: 0.75rem 1.5rem;
+    border: 3px solid #706e6b;
+    border-radius: 0.5rem;
+    background: rgba(255, 255, 255, 0.9);
+    color: #444444;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.preview__stamp-title {
+    display: block;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.preview__stamp-text {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.875rem;
+}

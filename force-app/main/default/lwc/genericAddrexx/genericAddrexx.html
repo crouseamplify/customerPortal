@@ -4,7 +4,21 @@
             {label}
         </legend>
     </lightning-layout-item>
-    <lightning-layout-item size="12" class="iframe">
+    <lightning-layout-item lwc:if={isSitePreview} size="12">
+        <div class="preview" role="group" aria-label="Address entry (preview only)">
+            <template for:each={previewFields} for:item="field">
+                <div key={field} class="preview__field">
+                    <span class="preview__label">{field}</span>
+                    <span class="preview__input"></span>
+                </div>
+            </template>
+            <div class="preview__stamp">
+                <span class="preview__stamp-title">Preview only</span>
+                <span class="preview__stamp-text">Address entry loads on the published site.</span>
+            </div>
+        </div>
+    </lightning-layout-item>
+    <lightning-layout-item lwc:else size="12" class="iframe">
         <iframe height="450" width="100%" src={iframeSrc} title={frameTitle}
                 sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
                 style="

@@ -1,0 +1,31 @@
+<template>
+    <div class="pager">
+        <div class="pager__summary">
+            <span>{rangeLabel}</span>
+            <label class="pager__size">
+                Per page
+                <select class="pager__size-select" onchange={handleSizeChange}>
+                    <template for:each={sizeChoices} for:item="choice">
+                        <option key={choice.value} value={choice.value} selected={choice.selected}>{choice.label}</option>
+                    </template>
+                </select>
+            </label>
+        </div>
+        <nav class="pager__pages" aria-label="Pages">
+            <button class="pager__page" aria-label="Previous page" disabled={isFirstPage} onclick={handlePrevious}>‹</button>
+            <template for:each={pageItems} for:item="item">
+                <span lwc:if={item.isGap} key={item.key} class="pager__gap" aria-hidden="true">…</span>
+                <button
+                    lwc:else
+                    key={item.key}
+                    class={item.className}
+                    data-page={item.page}
+                    aria-label={item.ariaLabel}
+                    aria-current={item.ariaCurrent}
+                    onclick={handlePage}
+                >{item.page}</button>
+            </template>
+            <button class="pager__page" aria-label="Next page" disabled={isLastPage} onclick={handleNext}>›</button>
+        </nav>
+    </div>
+</template>

@@ -151,12 +151,16 @@ private class PdSchedulingControllerTest {
     @IsTest
     static void shouldReturnAccountAddresses_WhenLoading() {
         useScope(IN_SCOPE_ACCOUNT);
+        // Addresses come from the user's own account (their contact's account).
+        ShippingAddressDataService.testContact = new Contact(
+            AccountId = [SELECT Id FROM Account WHERE Name = :IN_SCOPE_ACCOUNT LIMIT 1].Id
+        );
 
         Test.startTest();
         PdSchedulingController.Dashboard dashboard = PdSchedulingController.getDashboard();
         Test.stopTest();
 
-        Assert.areEqual(1, dashboard.addresses.size(), 'The owned address should return');
+        Assert.areEqual(1, dashboard.addresses.size(), 'The account\'s address should return');
         Assert.areEqual(SITE_NAME, dashboard.addresses[0].name, 'Address name is the building label');
         Assert.areEqual('1000 Broadway', dashboard.addresses[0].street, 'Street should be trimmed when line 2 is blank');
     }

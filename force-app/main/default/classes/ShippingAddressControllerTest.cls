@@ -10,7 +10,22 @@ private class ShippingAddressControllerTest {
     private static final String OWNED_INCOMPLETE = 'Annex Storage';
     private static final String OWNED_INACTIVE = 'Old Warehouse';
     private static final String OWNED_SUPERSEDED = 'Superseded Office';
-    private static final String OTHER_USER = 'Other User Site';
+    private static final String OTHER_ACCOUNT_SITE = 'Unrelated Site';
+    private static final String AFFILIATED_SITE = 'Affiliated Site';
+    private static final String HOME_ACCOUNT = 'Shipping Address Test District';
+    private static final String AFFILIATED_ACCOUNT = 'Affiliated District';
+    private static final String UNRELATED_ACCOUNT = 'Unrelated District';
+    private static final String CONTACT_LAST_NAME = 'Shipping Portal Contact';
+
+    // Stand in for a portal user's contact in every test method (see ShippingAddressDataService.testContact).
+    static {
+        List<Contact> contacts = [
+            SELECT Id, AccountId, Account.Name FROM Contact WHERE LastName = :CONTACT_LAST_NAME LIMIT 1
+        ];
+        if (!contacts.isEmpty()) {
+            ShippingAddressDataService.testContact = contacts[0];
+        }
+    }
     private static final String STATUS_SUBMITTED = 'Submitted';
     private static final String STATUS_CONFIRMED = 'Confirmed';
     private static final String STATUS_IN_PROGRESS = 'In Progress';
@@ -18,8 +33,19 @@ private class ShippingAddressControllerTest {
 
     @TestSetup
     static void setupTestData() {
-        Account account = new Account(Name = 'Shipping Address Test District');
-        insert account;
+        Account account = new Account(Name = HOME_ACCOUNT);
+        Account affiliatedAccount = new Account(Name = AFFILIATED_ACCOUNT);
+        Account unrelatedAccount = new Account(Name = UNRELATED_ACCOUNT);
+        insert new List<Account>{ account, affiliatedAccount, unrelatedAccount };
+
+        Contact contact = new Contact(LastName = CONTACT_LAST_NAME, AccountId = account.Id);
+        insert contact;
+        // Duplicates on purpose: each account must appear once in the choices.
+        insert new List<Affiliations__c>{
+            new Affiliations__c(Contact__c = contact.Id, Account__c = affiliatedAccount.Id),
+            new Affiliations__c(Contact__c = contact.Id, Account__c = affiliatedAccount.Id),
+            new Affiliations__c(Contact__c = contact.Id, Account__c = account.Id)
+        };
 
         Shipping_Address__c complete = buildCompleteAddress(account.Id, OWNED_COMPLETE);
         Shipping_Address__c incomplete = new Shipping_Address__c(
@@ -35,10 +61,10 @@ private class ShippingAddressControllerTest {
         superseded.Updated_Shipping_Address__c = complete.Id;
         insert superseded;
 
-        User otherUser = createStandardUser();
-        Shipping_Address__c othersAddress = buildCompleteAddress(account.Id, OTHER_USER);
-        othersAddress.OwnerId = otherUser.Id;
-        insert othersAddress;
+        insert new List<Shipping_Address__c>{
+            buildCompleteAddress(affiliatedAccount.Id, AFFILIATED_SITE),
+            buildCompleteAddress(unrelatedAccount.Id, OTHER_ACCOUNT_SITE)
+        };
 
         insert new List<Order_Allocation__c>{
             new Order_Allocation__c(Shipping_Address__c = complete.Id, Status__c = STATUS_CONFIRMED,
@@ -50,7 +76,7 @@ private class ShippingAddressControllerTest {
     @IsTest
     static void shouldReturnOnlyCurrentActiveOwnedAddresses_WhenListing() {
         Test.startTest();
-        List<ShippingAddressController.ShippingAddressRow> rows = ShippingAddressController.getAddresses(null);
+        List<ShippingAddressController.ShippingAddressRow> rows = ShippingAddressController.getAddresses(null, null);
         Test.stopTest();
 
         Set<String> names = new Set<String>();
@@ -58,13 +84,13 @@ private class ShippingAddressControllerTest {
             names.add(row.buildingName);
         }
         Assert.areEqual(new Set<String>{ OWNED_COMPLETE, OWNED_INCOMPLETE }, names,
-            'Only active, current addresses owned by the user (no contact account) should be listed');
+            'Only active, current addresses on the user\'s own account (the default) should be listed');
     }
 
     @IsTest
     static void shouldCountOnlyOpenAllocations_WhenListing() {
         Test.startTest();
-        ShippingAddressController.ShippingAddressRow row = findRow(ShippingAddressController.getAddresses(null), OWNED_COMPLETE);
+        ShippingAddressController.ShippingAddressRow row = findRow(ShippingAddressController.getAddresses(null, null), OWNED_COMPLETE);
         Test.stopTest();
 
         Assert.areEqual(1, row.openOrderCount, 'Confirmed counts as open; Submitted does not');
@@ -74,7 +100,7 @@ private class ShippingAddressControllerTest {
     @IsTest
     static void shouldFlagMissingDetails_WhenRequiredAnswersBlank() {
         Test.startTest();
-        ShippingAddressController.ShippingAddressRow row = findRow(ShippingAddressController.getAddresses(null), OWNED_INCOMPLETE);
+        ShippingAddressController.ShippingAddressRow row = findRow(ShippingAddressController.getAddresses(null, null), OWNED_INCOMPLETE);
         Test.stopTest();
 
         Assert.isTrue(row.isMissingDetails, 'An address without site details should be flagged');
@@ -83,7 +109,7 @@ private class ShippingAddressControllerTest {
 
     @IsTest
     static void shouldListAllAddresses_WhenUserOwnsMoreThanOneBatch() {
-        Id accountId = [SELECT Id FROM Account LIMIT 1].Id;
+        Id accountId = accountId(HOME_ACCOUNT);
         List<Shipping_Address__c> bulkAddresses = new List<Shipping_Address__c>();
         for (Integer index = 0; index < BULK_COUNT; index++) {
             bulkAddresses.add(buildCompleteAddress(accountId, 'Bulk Site ' + index));
@@ -91,24 +117,70 @@ private class ShippingAddressControllerTest {
         insert bulkAddresses;
 
         Test.startTest();
-        List<ShippingAddressController.ShippingAddressRow> rows = ShippingAddressController.getAddresses(null);
+        List<ShippingAddressController.ShippingAddressRow> rows = ShippingAddressController.getAddresses(null, null);
         Test.stopTest();
 
         Assert.areEqual(BULK_COUNT + 2, rows.size(), 'Bulk addresses plus the two in-scope setup addresses');
     }
 
     @IsTest
-    static void shouldThrow_WhenAddressBelongsToAnotherUser() {
-        Id othersId = addressId(OTHER_USER);
+    static void shouldListOwnAccountFirstThenEachAffiliatedAccountOnce() {
+        Test.startTest();
+        List<ShippingAddressController.AccountOption> options = ShippingAddressController.getAccountOptions(null);
+        Test.stopTest();
 
+        Assert.areEqual(2, options.size(), 'Own account plus one affiliated account, no duplicates');
+        Assert.areEqual(HOME_ACCOUNT, options[0].name, 'The user\'s own account comes first');
+        Assert.isTrue(options[0].isDefault, 'The user\'s own account is the default');
+        Assert.areEqual(AFFILIATED_ACCOUNT, options[1].name, 'Affiliated account follows');
+        Assert.isFalse(options[1].isDefault, 'Only one default');
+    }
+
+    @IsTest
+    static void shouldListOnlySelectedAccountsAddresses_WhenAffiliatedAccountPicked() {
+        Test.startTest();
+        List<ShippingAddressController.ShippingAddressRow> rows =
+            ShippingAddressController.getAddresses(accountId(AFFILIATED_ACCOUNT), null);
+        Test.stopTest();
+
+        Assert.areEqual(1, rows.size(), 'Only the affiliated account\'s address');
+        Assert.areEqual(AFFILIATED_SITE, rows[0].buildingName, 'Affiliated address listed');
+    }
+
+    @IsTest
+    static void shouldThrow_WhenAccountIsNotTheUsers() {
         Test.startTest();
         try {
-            ShippingAddressController.getAddress(othersId, null);
-            Assert.fail('Expected AuraHandledException for an out-of-scope address');
+            ShippingAddressController.getAddresses(accountId(UNRELATED_ACCOUNT), null);
+            Assert.fail('Expected AuraHandledException for an account the user isn\'t affiliated with');
+        } catch (AuraHandledException error) {
+            Assert.isTrue(error.getMessage().contains('access to this organization'), 'Message should be customer-safe');
+        }
+        Test.stopTest();
+    }
+
+    @IsTest
+    static void shouldThrow_WhenAddressIsOnAnotherAccount() {
+        Test.startTest();
+        try {
+            ShippingAddressController.getAddress(addressId(AFFILIATED_SITE), null, null);
+            Assert.fail('Expected AuraHandledException for an address outside the selected account');
         } catch (AuraHandledException error) {
             Assert.isTrue(error.getMessage().contains('no longer available'), 'Message should be customer-safe');
         }
         Test.stopTest();
+    }
+
+    @IsTest
+    static void shouldSaveNewAddressUnderSelectedAccount() {
+        Id affiliatedId = accountId(AFFILIATED_ACCOUNT);
+
+        Test.startTest();
+        Id newId = ShippingAddressController.createAddress(buildNewAddressInput('United States'), null, affiliatedId, null);
+        Test.stopTest();
+
+        Assert.areEqual(affiliatedId, [SELECT Account_Name__c FROM Shipping_Address__c WHERE Id = :newId].Account_Name__c,
+            'New address belongs to the selected account');
     }
 
     @IsTest
@@ -117,7 +189,7 @@ private class ShippingAddressControllerTest {
 
         Test.startTest();
         try {
-            ShippingAddressController.getAddress(supersededId, null);
+            ShippingAddressController.getAddress(supersededId, null, null);
             Assert.fail('Expected AuraHandledException for a superseded address');
         } catch (AuraHandledException error) {
             Assert.isTrue(error.getMessage().contains('no longer available'), 'Message should be customer-safe');
@@ -130,7 +202,7 @@ private class ShippingAddressControllerTest {
         ShippingAddressController.NewAddressInput input = buildNewAddressInput('United States');
 
         Test.startTest();
-        Id newId = ShippingAddressController.createAddress(input, null, null);
+        Id newId = ShippingAddressController.createAddress(input, null, null, null);
         Test.stopTest();
 
         Shipping_Address__c created = [
@@ -152,7 +224,7 @@ private class ShippingAddressControllerTest {
 
         Test.startTest();
         try {
-            ShippingAddressController.createAddress(input, null, null);
+            ShippingAddressController.createAddress(input, null, null, null);
             Assert.fail('Expected AuraHandledException when VAT ID is missing');
         } catch (AuraHandledException error) {
             Assert.isTrue(error.getMessage().contains('VAT ID is required'), 'Message should name the missing VAT ID');
@@ -168,7 +240,7 @@ private class ShippingAddressControllerTest {
 
         Test.startTest();
         try {
-            ShippingAddressController.createAddress(input, null, null);
+            ShippingAddressController.createAddress(input, null, null, null);
             Assert.fail('Expected AuraHandledException for missing answers');
         } catch (AuraHandledException error) {
             Assert.isTrue(error.getMessage().contains('Building name is required'), 'Message should list the building name');
@@ -183,7 +255,7 @@ private class ShippingAddressControllerTest {
         ShippingAddressController.SiteDetails details = buildDetails('Yes');
 
         Test.startTest();
-        ShippingAddressController.SaveResult result = ShippingAddressController.saveDetails(incompleteId, details, null, null);
+        ShippingAddressController.SaveResult result = ShippingAddressController.saveDetails(incompleteId, details, null, null, null);
         Test.stopTest();
 
         Shipping_Address__c saved = [SELECT Lift_Gate_Required__c, Pallet_Jack__c, Hours_of_Operation__c FROM Shipping_Address__c WHERE Id = :incompleteId];
@@ -200,7 +272,7 @@ private class ShippingAddressControllerTest {
         ShippingAddressController.SiteDetails details = buildDetails('No');
 
         Test.startTest();
-        ShippingAddressController.SaveResult result = ShippingAddressController.saveDetails(originalId, details, null, null);
+        ShippingAddressController.SaveResult result = ShippingAddressController.saveDetails(originalId, details, null, null, null);
         Test.stopTest();
 
         Assert.isTrue(result.wasCopied, 'An address on allocations should be copied');
@@ -215,7 +287,7 @@ private class ShippingAddressControllerTest {
         Id originalId = addressId(OWNED_COMPLETE);
 
         Test.startTest();
-        ShippingAddressController.deactivateAddress(originalId, null, null);
+        ShippingAddressController.deactivateAddress(originalId, null, null, null);
         Test.stopTest();
 
         Shipping_Address__c saved = [SELECT Inactive_Shipping_Addresse__c, Updated_Shipping_Address__c FROM Shipping_Address__c WHERE Id = :originalId];
@@ -224,29 +296,79 @@ private class ShippingAddressControllerTest {
     }
 
     @IsTest
-    static void shouldRecordTrackingEvent_WhenCreatingWithCycle() {
-        ShippingAddressController.TrackingContext context = new ShippingAddressController.TrackingContext();
-        context.flowName = 'LWC | Add Shipping Address';
-        context.interviewId = 'test-interview-1';
+    static void shouldCompleteAddTask_WhenAddressCreated() {
+        PortalTrackingService.TrackingContext context = buildTrackingContext();
 
         Test.startTest();
-        String cycleId = ShippingAddressController.startTracking(context);
-        Id newId = ShippingAddressController.createAddress(buildNewAddressInput('United States'), cycleId, null);
+        Id eventId = ShippingAddressController.startTracking(context, 'ADD_STARTED', null, null, null);
+        Id newId = ShippingAddressController.createAddress(buildNewAddressInput('United States'), eventId, null, null);
         Test.stopTest();
 
-        Assert.isNotNull(cycleId, 'A tracking cycle should start');
-        Portal_Analytics__c event = [SELECT Event_Type__c, Shipping_Address__c FROM Portal_Analytics__c WHERE Flow_Cycle_ID__c = :cycleId LIMIT 1];
-        Assert.areEqual('Shipping Address Created', event.Event_Type__c, 'Event type should match the Add flow');
+        Portal_Analytics__c event = getTrackingEvent(eventId);
+        Assert.areEqual('Shipping Address Created', event.Event_Type__c, 'Started record becomes Created');
+        Assert.areEqual('Shipping addresses', event.Page_Name__c, 'Page name is the section');
         Assert.areEqual(newId, event.Shipping_Address__c, 'Event should reference the new address');
+        Assert.isTrue(event.Flow_Completed__c, 'Completed means saved');
+        Assert.isNotNull(event.Flow_End_Time__c, 'A saved task gets an end time');
+        Assert.isNotNull(event.Flow_Duration_Seconds__c, 'A saved task gets a duration');
+        Assert.isNull(event.Flow_Name__c, 'No flow terminology');
     }
 
     @IsTest
-    static void shouldReturnNull_WhenTrackingContextMissing() {
+    static void shouldLogViewWithoutTiming_WhenListShows() {
         Test.startTest();
-        String cycleId = ShippingAddressController.startTracking(null);
+        Id eventId = ShippingAddressController.startTracking(buildTrackingContext(), 'VIEWED', null, null, null);
         Test.stopTest();
 
-        Assert.isNull(cycleId, 'No context means no tracking');
+        Portal_Analytics__c event = getTrackingEvent(eventId);
+        Assert.areEqual('Shipping Address Viewed', event.Event_Type__c, 'View event type');
+        Assert.isNull(event.Flow_Start_Time__c, 'Views have no timing');
+        Assert.isFalse(event.Flow_Completed__c, 'Views are not saves');
+    }
+
+    @IsTest
+    static void shouldSetAddressAtStartAndRecordDeactivation_WhenEditing() {
+        Id originalId = addressId(OWNED_COMPLETE);
+
+        Test.startTest();
+        Id eventId = ShippingAddressController.startTracking(buildTrackingContext(), 'EDIT_STARTED', originalId, null, null);
+        Portal_Analytics__c started = getTrackingEvent(eventId);
+        ShippingAddressController.deactivateAddress(originalId, eventId, null, null);
+        Test.stopTest();
+
+        Assert.areEqual('Edit Shipping Address Started', started.Event_Type__c, 'Edit opens as Started');
+        Assert.areEqual(originalId, started.Shipping_Address__c, 'Address is set when Edit opens');
+        Assert.isNotNull(started.Flow_Start_Time__c, 'Started records the start time');
+        Assert.areEqual('Shipping Address Deactivated', getTrackingEvent(eventId).Event_Type__c, 'Deactivation has its own event');
+    }
+
+    @IsTest
+    static void shouldRecordAllocationsUpdated_WhenSavedAddressWasCopied() {
+        Id originalId = addressId(OWNED_COMPLETE);
+
+        Test.startTest();
+        Id eventId = ShippingAddressController.startTracking(buildTrackingContext(), 'EDIT_STARTED', originalId, null, null);
+        ShippingAddressController.saveDetails(originalId, buildDetails('No'), eventId, null, null);
+        Test.stopTest();
+
+        Portal_Analytics__c event = getTrackingEvent(eventId);
+        Assert.areEqual('Shipping Address Edited - Open Order Allocations Updated', event.Event_Type__c, 'Copy event type');
+        Assert.areEqual(originalId, event.Shipping_Address__c, 'Event keeps the original address');
+    }
+
+    @IsTest
+    static void shouldReturnNull_WhenTrackingInputInvalid() {
+        Test.startTest();
+        Id noContext = ShippingAddressController.startTracking(null, 'VIEWED', null, null, null);
+        Id unknownEvent = ShippingAddressController.startTracking(buildTrackingContext(), 'NOT_AN_EVENT', null, null, null);
+        Id finishEvent = ShippingAddressController.startTracking(buildTrackingContext(), 'CREATED', null, null, null);
+        Id otherUsersAddress = ShippingAddressController.startTracking(buildTrackingContext(), 'EDIT_STARTED', addressId(OTHER_ACCOUNT_SITE), null, null);
+        Test.stopTest();
+
+        Assert.isNull(noContext, 'No context means no tracking');
+        Assert.isNull(unknownEvent, 'Unknown event names are ignored');
+        Assert.isNull(finishEvent, 'Finish events can only come from a save');
+        Assert.isNull(otherUsersAddress, 'An address outside the user\'s scope is not tracked');
     }
 
     @IsTest
@@ -268,16 +390,15 @@ private class ShippingAddressControllerTest {
     }
 
     @IsTest
-    static void shouldListTestUsersAddresses_WhenTestUserSetInSandbox() {
+    static void shouldUseTestUsersAccounts_WhenTestUserSetInSandbox() {
         PortalTestUser.isSandboxOverride = true;
-        Id otherUserId = [SELECT OwnerId FROM Shipping_Address__c WHERE Label__c = :OTHER_USER].OwnerId;
+        User testUser = createStandardUser();
 
         Test.startTest();
-        List<ShippingAddressController.ShippingAddressRow> rows = ShippingAddressController.getAddresses(otherUserId);
+        List<ShippingAddressController.AccountOption> options = ShippingAddressController.getAccountOptions(testUser.Id);
         Test.stopTest();
 
-        Assert.areEqual(1, rows.size(), 'Only the test user\'s own address (the test user has no account)');
-        Assert.areEqual(OTHER_USER, rows[0].buildingName, 'Address owned by the test user');
+        Assert.isTrue(options.isEmpty(), 'The test user (no contact) has no accounts, unlike the running user');
     }
 
     private static void assertAllocationsAfterMove(Id copyId, Id originalId, String expectedHours) {
@@ -302,6 +423,25 @@ private class ShippingAddressControllerTest {
         }
         Assert.fail('Row not found: ' + name);
         return null;
+    }
+
+    private static PortalTrackingService.TrackingContext buildTrackingContext() {
+        PortalTrackingService.TrackingContext context = new PortalTrackingService.TrackingContext();
+        context.sessionId = 'test-session';
+        context.pageUrl = 'https://example.com/shipping';
+        return context;
+    }
+
+    private static Portal_Analytics__c getTrackingEvent(Id eventId) {
+        return [
+            SELECT Event_Type__c, Page_Name__c, Shipping_Address__c, Flow_Completed__c, Flow_Start_Time__c,
+                   Flow_End_Time__c, Flow_Duration_Seconds__c, Flow_Name__c
+            FROM Portal_Analytics__c WHERE Id = :eventId
+        ];
+    }
+
+    private static Id accountId(String name) {
+        return [SELECT Id FROM Account WHERE Name = :name LIMIT 1].Id;
     }
 
     private static Id addressId(String label) {

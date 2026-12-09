@@ -5,8 +5,8 @@
  * Data access is delegated to ShippingAddressDataService, which runs without sharing because the
  * flows run in system mode: portal users have no Order_Allocation__c access and both objects are
  * Private externally, and permissions can't be widened because of how Affiliation-based sharing
- * works. That service limits every read and write to the flows' own scope (the running user's
- * contact account, or records the user owns).
+ * works. That service limits every read and write to one account the user picks: their contact's
+ * account or an affiliated account (checked on every call).
  *
  * @example
  * List<ShippingAddressController.ShippingAddressRow> rows = ShippingAddressController.getAddresses();
@@ -22,20 +22,40 @@ public with sharing class ShippingAddressController {
     private static final Set<String> US_COUNTRY_VALUES = new Set<String>{ 'united states', 'us', 'usa' };
     private static final String GENERIC_ERROR = 'Something went wrong while saving the shipping address. Please try again or contact Support.';
 
-    /**
-     * Tracking event types, matching the values the flows write to Portal_Analytics__c.
-     */
-    public enum TrackingEvent { CREATED, EDITED, EDITED_ALLOCATIONS_UPDATED }
+    /** Portal_Analytics__c Page_Name__c for this section. */
+    private static final String TRACKING_PAGE_NAME = 'Shipping addresses';
 
     /**
-     * Returns the active, current shipping addresses the running user can manage.
+     * Tracking events (docs/superpowers/specs/2026-12-09-portal-lwc-tracking-design.md). VIEWED is a
+     * one-off event; ADD_STARTED and EDIT_STARTED start a task that the save methods complete.
+     */
+    public enum TrackingEvent { VIEWED, ADD_STARTED, EDIT_STARTED, CREATED, EDITED, EDITED_ALLOCATIONS_UPDATED, DEACTIVATED }
+
+    /**
+     * Accounts the user can pick: their own account first (the default), then every affiliated account.
+     * @param testUserId TESTING ONLY: Test User ID from the component properties (see PortalTestUser), or blank
+     * @return Account choices; empty when the user has no contact
+     */
+    @AuraEnabled
+    public static List<AccountOption> getAccountOptions(String testUserId) {
+        try {
+            ShippingAddressDataService.useTestUser(testUserId);
+            return ShippingAddressDataService.getAccountOptions();
+        } catch (Exception error) {
+            throw toAuraException(error);
+        }
+    }
+
+    /**
+     * Returns the active, current shipping addresses on the selected account.
      * @return Rows sorted by building name; empty list when none.
+     * @param accountId Account picked in the component (blank = the user's own account)
      * @param testUserId TESTING ONLY: Test User ID from the component properties (see PortalTestUser), or blank
      */
     @AuraEnabled
-    public static List<ShippingAddressRow> getAddresses(String testUserId) {
+    public static List<ShippingAddressRow> getAddresses(Id accountId, String testUserId) {
         try {
-            ShippingAddressDataService.useTestUser(testUserId);
+            useScope(accountId, testUserId);
             List<Shipping_Address__c> addresses = ShippingAddressDataService.getAddressesInScope();
             Set<Id> addressIds = new Map<Id, Shipping_Address__c>(addresses).keySet();
             Map<Id, Integer> openCountById = ShippingAddressDataService.countOpenAllocations(addressIds);
@@ -54,12 +74,13 @@ public with sharing class ShippingAddressController {
      * @param addressId Shipping_Address__c Id
      * @return The address row, including its open order allocation count
      * @throws AuraHandledException when the address isn't available to the user
+     * @param accountId Account picked in the component (blank = the user's own account)
      * @param testUserId TESTING ONLY: Test User ID from the component properties (see PortalTestUser), or blank
      */
     @AuraEnabled
-    public static ShippingAddressRow getAddress(Id addressId, String testUserId) {
+    public static ShippingAddressRow getAddress(Id addressId, Id accountId, String testUserId) {
         try {
-            ShippingAddressDataService.useTestUser(testUserId);
+            useScope(accountId, testUserId);
             Shipping_Address__c address = ShippingAddressDataService.getAddressInScope(addressId);
             Integer openCount = ShippingAddressDataService.countOpenAllocations(new Set<Id>{ address.Id }).get(address.Id) ?? 0;
             return new ShippingAddressRow(address, openCount);
@@ -82,37 +103,32 @@ public with sharing class ShippingAddressController {
     }
 
     /**
-     * Starts a portal tracking cycle when the add or edit view opens (same as the flows' tracker).
+     * Records a tracking event when the list shows (VIEWED) or Add/Edit opens (ADD_STARTED, EDIT_STARTED).
      * Tracking never blocks the user: failures return null.
-     * @param context Page and device details collected by the LWC
-     * @return Flow cycle Id to pass to the save methods, or null
+     * @param context Browser details from c/portalTracking
+     * @param eventName VIEWED, ADD_STARTED or EDIT_STARTED
+     * @param addressId Address being edited (EDIT_STARTED only), or null
+     * @param accountId Account picked in the component (blank = the user's own account)
+     * @param testUserId TESTING ONLY: Test User ID from the component properties (see PortalTestUser), or blank
+     * @return Tracking event Id to pass to the save methods, or null
      */
     @AuraEnabled
-    public static String startTracking(TrackingContext context) {
-        if (context == null || String.isBlank(context.flowName)) {
-            return null;
-        }
-        PortalTrackingFlowStart.FlowStartInput input = new PortalTrackingFlowStart.FlowStartInput();
-        input.flowInterviewId = context.interviewId;
-        input.flowName = context.flowName;
-        input.sessionId = context.sessionId;
-        input.pageName = context.pageName;
-        input.pageUrl = context.pageUrl;
-        input.referrerUrl = context.referrerUrl;
-        input.deviceType = context.deviceType;
-        input.screenSize = context.screenSize;
-        input.viewport = context.viewport;
-        input.browser = context.browser;
-        input.os = context.os;
-        input.language = context.language;
-        input.timeZone = context.timeZone;
-        input.currentUserId = UserInfo.getUserId();
+    public static Id startTracking(PortalTrackingService.TrackingContext context, String eventName, Id addressId, Id accountId, String testUserId) {
         try {
-            List<PortalTrackingFlowStart.FlowStartOutput> outputs =
-                PortalTrackingFlowStart.trackFlowStart(new List<PortalTrackingFlowStart.FlowStartInput>{ input });
-            return outputs.isEmpty() ? null : outputs[0].flowCycleId;
+            TrackingEvent event = TrackingEvent.valueOf(eventName);
+            if (event == TrackingEvent.VIEWED) {
+                return PortalTrackingService.logEvent(context, TRACKING_PAGE_NAME, trackingLabel(event));
+            }
+            Portal_Analytics__c related = null;
+            if (event == TrackingEvent.EDIT_STARTED && addressId != null) {
+                useScope(accountId, testUserId);
+                related = new Portal_Analytics__c(Shipping_Address__c = ShippingAddressDataService.getAddressInScope(addressId).Id);
+            } else if (event != TrackingEvent.ADD_STARTED) {
+                return null;
+            }
+            return PortalTrackingService.startTask(context, TRACKING_PAGE_NAME, trackingLabel(event), related);
         } catch (Exception error) {
-            // Tracking is best-effort; a tracking failure must not stop the customer from working.
+            // Tracking is best-effort (including an unknown event name or an address out of scope).
             return null;
         }
     }
@@ -120,17 +136,18 @@ public with sharing class ShippingAddressController {
     /**
      * Creates a new shipping address on the running user's account (Add flow).
      * @param input Verified address plus site details
-     * @param flowCycleId Tracking cycle from startTracking (optional)
+     * @param trackingEventId Tracking event from startTracking (optional)
+     * @param accountId Account picked in the component (blank = the user's own account)
      * @return Id of the new Shipping_Address__c
      * @param testUserId TESTING ONLY: Test User ID from the component properties (see PortalTestUser), or blank
      */
     @AuraEnabled
-    public static Id createAddress(NewAddressInput input, String flowCycleId, String testUserId) {
+    public static Id createAddress(NewAddressInput input, Id trackingEventId, Id accountId, String testUserId) {
         try {
-            ShippingAddressDataService.useTestUser(testUserId);
+            useScope(accountId, testUserId);
             validateNewAddress(input);
             Shipping_Address__c address = new Shipping_Address__c(
-                Account_Name__c = ShippingAddressDataService.getContactAccountId(),
+                Account_Name__c = ShippingAddressDataService.getSelectedAccountId(),
                 Shipping_Street_1__c = input.street1,
                 Shipping_Street_2__c = input.street2,
                 Shipping_City__c = input.city,
@@ -145,7 +162,7 @@ public with sharing class ShippingAddressController {
             );
             applyDetails(address, input.details);
             Id addressId = ShippingAddressDataService.insertAddress(address);
-            endTracking(flowCycleId, TrackingEvent.CREATED, addressId);
+            endTracking(trackingEventId, TrackingEvent.CREATED, addressId);
             return addressId;
         } catch (Exception error) {
             throw toAuraException(error);
@@ -158,21 +175,22 @@ public with sharing class ShippingAddressController {
      * Otherwise the address is updated in place.
      * @param addressId Shipping_Address__c Id
      * @param details Site details from the form
-     * @param flowCycleId Tracking cycle from startTracking (optional)
+     * @param trackingEventId Tracking event from startTracking (optional)
+     * @param accountId Account picked in the component (blank = the user's own account)
      * @return Result with the Id now in use and how many open allocations were moved
      * @param testUserId TESTING ONLY: Test User ID from the component properties (see PortalTestUser), or blank
      */
     @AuraEnabled
-    public static SaveResult saveDetails(Id addressId, SiteDetails details, String flowCycleId, String testUserId) {
+    public static SaveResult saveDetails(Id addressId, SiteDetails details, Id trackingEventId, Id accountId, String testUserId) {
         try {
-            ShippingAddressDataService.useTestUser(testUserId);
+            useScope(accountId, testUserId);
             Shipping_Address__c original = ShippingAddressDataService.getAddressInScope(addressId);
             validateDetails(details, requiresVat(original.Shipping_Country__c));
             Shipping_Address__c updated = new Shipping_Address__c(Id = original.Id);
             applyDetails(updated, details);
             SaveResult result = ShippingAddressDataService.saveDetails(original, updated);
             endTracking(
-                flowCycleId,
+                trackingEventId,
                 result.wasCopied ? TrackingEvent.EDITED_ALLOCATIONS_UPDATED : TrackingEvent.EDITED,
                 original.Id
             );
@@ -186,17 +204,17 @@ public with sharing class ShippingAddressController {
      * Deactivates an address so it no longer appears or can be used on new orders.
      * Matches the Edit flow: deactivation updates the record in place, never copies it.
      * @param addressId Shipping_Address__c Id
-     * @param flowCycleId Tracking cycle from startTracking (optional)
+     * @param trackingEventId Tracking event from startTracking (optional)
+     * @param accountId Account picked in the component (blank = the user's own account)
      * @param testUserId TESTING ONLY: Test User ID from the component properties (see PortalTestUser), or blank
      */
     @AuraEnabled
-    public static void deactivateAddress(Id addressId, String flowCycleId, String testUserId) {
+    public static void deactivateAddress(Id addressId, Id trackingEventId, Id accountId, String testUserId) {
         try {
-            ShippingAddressDataService.useTestUser(testUserId);
+            useScope(accountId, testUserId);
             Shipping_Address__c address = ShippingAddressDataService.getAddressInScope(addressId);
             ShippingAddressDataService.deactivate(address.Id);
-            // The Edit flow logs deactivation as an ordinary edit; kept for continuity of the analytics.
-            endTracking(flowCycleId, TrackingEvent.EDITED, address.Id);
+            endTracking(trackingEventId, TrackingEvent.DEACTIVATED, address.Id);
         } catch (Exception error) {
             throw toAuraException(error);
         }
@@ -281,27 +299,26 @@ public with sharing class ShippingAddressController {
         address.VAT_Foreign_Tax_ID__c = String.isBlank(details.vatId) ? null : details.vatId.trim();
     }
 
-    private static void endTracking(String flowCycleId, TrackingEvent event, Id addressId) {
-        if (String.isBlank(flowCycleId)) {
-            return;
-        }
-        PortalTrackingFlowEnd.FlowEndInput input = new PortalTrackingFlowEnd.FlowEndInput();
-        input.flowCycleId = flowCycleId;
-        input.eventType = trackingLabel(event);
-        input.shippingAddressId = addressId;
-        input.flowCompleted = true;
-        try {
-            PortalTrackingFlowEnd.trackFlowEnd(new List<PortalTrackingFlowEnd.FlowEndInput>{ input });
-        } catch (Exception error) {
-            // Tracking is best-effort; the save already succeeded and must not be reported as failed.
-            return;
-        }
+    /** Picks the user (test user in sandboxes) and the account; throws when the account isn't the user's. */
+    private static void useScope(Id accountId, String testUserId) {
+        ShippingAddressDataService.useTestUser(testUserId);
+        ShippingAddressDataService.useAccount(accountId);
+    }
+
+    private static void endTracking(Id trackingEventId, TrackingEvent event, Id addressId) {
+        PortalTrackingService.completeTask(new Portal_Analytics__c(
+            Id = trackingEventId, Event_Type__c = trackingLabel(event), Shipping_Address__c = addressId
+        ));
     }
 
     private static String trackingLabel(TrackingEvent event) {
         switch on event {
+            when VIEWED { return 'Shipping Address Viewed'; }
+            when ADD_STARTED { return 'New Shipping Address Started'; }
+            when EDIT_STARTED { return 'Edit Shipping Address Started'; }
             when CREATED { return 'Shipping Address Created'; }
             when EDITED_ALLOCATIONS_UPDATED { return 'Shipping Address Edited - Open Order Allocations Updated'; }
+            when DEACTIVATED { return 'Shipping Address Deactivated'; }
             when else { return 'Shipping Address Edited'; }
         }
     }
@@ -415,30 +432,26 @@ public with sharing class ShippingAddressController {
     }
 
     /**
+     * One account the user can pick.
+     */
+    public class AccountOption {
+        @AuraEnabled public Id id;
+        @AuraEnabled public String name;
+        @AuraEnabled public Boolean isDefault;
+
+        public AccountOption(Id id, String name, Boolean isDefault) {
+            this.id = id;
+            this.name = name;
+            this.isDefault = isDefault;
+        }
+    }
+
+    /**
      * Outcome of saveDetails.
      */
     public class SaveResult {
         @AuraEnabled public Id addressId;
         @AuraEnabled public Boolean wasCopied = false;
         @AuraEnabled public Integer allocationsMoved = 0;
-    }
-
-    /**
-     * Page and device details for portal tracking, collected in the browser.
-     */
-    public class TrackingContext {
-        @AuraEnabled public String flowName { get; set; }
-        @AuraEnabled public String interviewId { get; set; }
-        @AuraEnabled public String sessionId { get; set; }
-        @AuraEnabled public String pageName { get; set; }
-        @AuraEnabled public String pageUrl { get; set; }
-        @AuraEnabled public String referrerUrl { get; set; }
-        @AuraEnabled public String deviceType { get; set; }
-        @AuraEnabled public String screenSize { get; set; }
-        @AuraEnabled public String viewport { get; set; }
-        @AuraEnabled public String browser { get; set; }
-        @AuraEnabled public String os { get; set; }
-        @AuraEnabled public String language { get; set; }
-        @AuraEnabled public String timeZone { get; set; }
     }
 }

@@ -4,8 +4,9 @@
  * Runs without sharing and in system mode on purpose, matching the CALM Portal shipping address flows
  * (System Mode Without Sharing). Portal users have no Order_Allocation__c access and both objects are
  * Private externally; permissions can't be widened because of how Affiliation-based sharing works.
- * Every method limits itself to the flows' scope instead: addresses on the running user's contact
- * account, or owned by the running user. Only ShippingAddressController should call this class.
+ * Every method limits itself to one account instead: the account picked with useAccount, which must be the
+ * user's contact account or an account on one of the contact's Affiliations__c records (any status, for now).
+ * Only ShippingAddressController should call this class.
  */
 public without sharing class ShippingAddressDataService {
 
@@ -15,10 +16,18 @@ public without sharing class ShippingAddressDataService {
     private static final Set<String> OPEN_ALLOCATION_STATUSES = new Set<String>{ 'New', STATUS_IN_PROGRESS, 'Confirmed' };
     private static final String NOT_AVAILABLE = 'This shipping address is no longer available. Refresh the page and try again.';
 
-    private static Id cachedContactAccountId;
-    private static Boolean contactAccountResolved = false;
+    private static final String NO_ACCESS = 'You don\'t have access to this organization.';
+
+    /** Stands in for the running user's contact in tests (portal users can't be created cheaply). */
+    @TestVisible
+    private static Contact testContact;
+
     /** User whose addresses to use; the running user unless useTestUser picked a test user. */
     private static Id scopeUserId;
+    private static Contact scopeContact;
+    private static Boolean contactResolved = false;
+    private static List<ShippingAddressController.AccountOption> accountOptions;
+    private static Id selectedAccountId;
 
     /**
      * TESTING ONLY (see PortalTestUser): use a test portal user's account and addresses for this request.
@@ -26,30 +35,83 @@ public without sharing class ShippingAddressDataService {
      */
     public static void useTestUser(String testUserId) {
         scopeUserId = PortalTestUser.resolve(testUserId);
-        contactAccountResolved = false;
+        contactResolved = false;
+        accountOptions = null;
+        selectedAccountId = null;
     }
 
     /**
-     * Account of the running user's contact, or null for users without a contact.
-     * @return Account Id or null
+     * Accounts the user can work in: the contact's own account first (the default), then the account on
+     * every Affiliations__c record for the contact, each once, by name. Empty for users without a contact.
+     * @return Account choices
      */
-    public static Id getContactAccountId() {
-        if (contactAccountResolved) {
-            return cachedContactAccountId;
+    public static List<ShippingAddressController.AccountOption> getAccountOptions() {
+        if (accountOptions != null) {
+            return accountOptions;
         }
-        List<User> users = [SELECT Contact.AccountId FROM User WHERE Id = :getScopeUserId() WITH SYSTEM_MODE LIMIT 1];
-        cachedContactAccountId = users.isEmpty() ? null : users[0].Contact?.AccountId;
-        contactAccountResolved = true;
-        return cachedContactAccountId;
+        accountOptions = new List<ShippingAddressController.AccountOption>();
+        Contact contact = getScopeContact();
+        if (contact == null) {
+            return accountOptions;
+        }
+        Set<Id> added = new Set<Id>();
+        if (contact.AccountId != null) {
+            accountOptions.add(new ShippingAddressController.AccountOption(contact.AccountId, contact.Account.Name, true));
+            added.add(contact.AccountId);
+        }
+        for (Affiliations__c affiliation : [
+            SELECT Account__c, Account__r.Name
+            FROM Affiliations__c
+            WHERE Contact__c = :contact.Id AND Account__c != null
+            WITH SYSTEM_MODE
+            ORDER BY Account__r.Name
+            LIMIT 1000
+        ]) {
+            if (added.add(affiliation.Account__c)) {
+                accountOptions.add(new ShippingAddressController.AccountOption(affiliation.Account__c, affiliation.Account__r.Name, false));
+            }
+        }
+        return accountOptions;
     }
 
     /**
-     * Same filter as the View flow: (contact account OR owned by the user), not superseded, active.
+     * Limits this request to one account. Blank means the default (the contact's own account).
+     * @param accountId Account picked in the component, or null
+     * @throws ShippingAddressController.ShippingAddressException when the account isn't one of the user's choices
+     */
+    public static void useAccount(Id accountId) {
+        Id requested = accountId ?? getScopeContact()?.AccountId;
+        for (ShippingAddressController.AccountOption option : getAccountOptions()) {
+            if (option.id == requested) {
+                selectedAccountId = requested;
+                return;
+            }
+        }
+        throw new ShippingAddressController.ShippingAddressException(NO_ACCESS);
+    }
+
+    /**
+     * Limits this request to the user's own account (contact account), without an account choice.
+     * Used by callers that don't offer one (PD Scheduling). Nothing matches for users without a contact.
+     */
+    public static void useDefaultAccount() {
+        selectedAccountId = getScopeContact()?.AccountId;
+    }
+
+    /**
+     * The account this request works in (set by useAccount); new addresses are saved under it.
+     * @return Account Id, or null before useAccount
+     */
+    public static Id getSelectedAccountId() {
+        return selectedAccountId;
+    }
+
+    /**
+     * Same filter as the View flow, limited to the selected account: not superseded, active.
      * @return Addresses ordered by building name
      */
     public static List<Shipping_Address__c> getAddressesInScope() {
         Set<Id> accountIds = scopeAccountIds();
-        Id userId = getScopeUserId();
         return [
             SELECT Id, Label__c, Delivery_Location_Type__c, Shipping_Street_1__c, Shipping_Street_2__c,
                 Shipping_City__c, Shipping_State__c, Shipping_Zip_Postal_Code__c, Shipping_Country__c,
@@ -58,7 +120,7 @@ public without sharing class ShippingAddressDataService {
                 Days_of_Operation__c, Hours_of_Operation__c, VAT_Foreign_Tax_ID__c, Confirmed__c,
                 Account_Name__c, LastModifiedDate
             FROM Shipping_Address__c
-            WHERE (Account_Name__c IN :accountIds OR OwnerId = :userId)
+            WHERE Account_Name__c IN :accountIds
                 AND Updated_Shipping_Address__c = null
                 AND Inactive_Shipping_Addresse__c = false
             WITH SYSTEM_MODE
@@ -78,7 +140,6 @@ public without sharing class ShippingAddressDataService {
             throw new ShippingAddressController.ShippingAddressException(NOT_AVAILABLE);
         }
         Set<Id> accountIds = scopeAccountIds();
-        Id userId = getScopeUserId();
         List<Shipping_Address__c> addresses = [
             SELECT Id, Label__c, Delivery_Location_Type__c, Shipping_Street_1__c, Shipping_Street_2__c,
                 Shipping_City__c, Shipping_State__c, Shipping_Zip_Postal_Code__c, Shipping_Country__c,
@@ -88,7 +149,7 @@ public without sharing class ShippingAddressDataService {
                 Account_Name__c, LastModifiedDate
             FROM Shipping_Address__c
             WHERE Id = :addressId
-                AND (Account_Name__c IN :accountIds OR OwnerId = :userId)
+                AND Account_Name__c IN :accountIds
                 AND Updated_Shipping_Address__c = null
                 AND Inactive_Shipping_Addresse__c = false
             WITH SYSTEM_MODE
@@ -208,10 +269,26 @@ public without sharing class ShippingAddressDataService {
         return scopeUserId ?? UserInfo.getUserId();
     }
 
+    private static Contact getScopeContact() {
+        if (contactResolved) {
+            return scopeContact;
+        }
+        if (Test.isRunningTest() && testContact != null && getScopeUserId() == UserInfo.getUserId()) {
+            scopeContact = testContact;
+        } else {
+            List<User> users = [
+                SELECT ContactId, Contact.AccountId, Contact.Account.Name
+                FROM User WHERE Id = :getScopeUserId() WITH SYSTEM_MODE LIMIT 1
+            ];
+            scopeContact = users.isEmpty() ? null : users[0].Contact;
+        }
+        contactResolved = true;
+        return scopeContact;
+    }
+
     private static Set<Id> scopeAccountIds() {
-        Id accountId = getContactAccountId();
-        // An empty set (not a null bind) so users without a contact never match addresses with no account.
-        return accountId == null ? new Set<Id>() : new Set<Id>{ accountId };
+        // An empty set (not a null bind) so nothing matches before an account is selected.
+        return selectedAccountId == null ? new Set<Id>() : new Set<Id>{ selectedAccountId };
     }
 
     /**

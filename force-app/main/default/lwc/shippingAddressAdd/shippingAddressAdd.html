@@ -14,7 +14,7 @@
             </div>
             <div class="section__body">
                 <div class="address-columns">
-                    <c-generic-addrexx lwc:ref="address" label="" page-name="ShippingAddressValidation"></c-generic-addrexx>
+                    <c-generic-addrexx lwc:ref="address" label="" page-name="CustomerPortalLWCAddrexx"></c-generic-addrexx>
                     <div class="address-aside">
                         <div class={statusClass} aria-live="polite">
                             <div class="status__label">Verification</div>
@@ -52,7 +52,7 @@
 
         <div class="footer">
             <lightning-button label="Cancel" disabled={isSaving} onclick={handleCancel}></lightning-button>
-            <lightning-button variant="brand" label="Save address" disabled={isSaving} onclick={handleSave}></lightning-button>
+            <lightning-button variant="brand" label="Save address" disabled={isSaveDisabled} onclick={handleSave}></lightning-button>
         </div>
     </div>
 </template>

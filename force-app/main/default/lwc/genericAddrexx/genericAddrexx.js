@@ -4,13 +4,18 @@ import getGenericAddressValidationUrl from '@salesforce/apex/GenericAddressValid
 
 const DEFAULT_PAGE = 'GenericAddressValidation';
 const PAGE_NAME_PATTERN = /^\w+$/;
+// Experience Builder (edit canvas and Preview) runs on this host. The Visualforce page can't be
+// framed there: the VF session handoff page sends frame-ancestors 'none'.
+const SITE_PREVIEW_HOST = /\.(live-)?preview\.salesforce-experience\.com$/;
+// Same fields, in the same order, as the Addrexx Visualforce pages.
+const PREVIEW_FIELDS = ['Country', 'Zip/Postal Code', 'City', 'State/Province', 'Street Line 1', 'Street Line 2'];
 
 export default class GenericAddrexx extends LightningElement {
     // Input Properties (from Flow)
     @api label = 'Address';
     /**
      * Visualforce page to load. Defaults to GenericAddressValidation; set it to use a variant page
-     * (e.g. ShippingAddressValidation) that shares the same controller and postMessage contract.
+     * (e.g. CustomerPortalLWCAddrexx) that shares the same controller and postMessage contract.
      */
     @api pageName = DEFAULT_PAGE;
     @api required; // DNU — retained for backwards compatibility with existing flow versions
@@ -78,6 +83,15 @@ export default class GenericAddrexx extends LightningElement {
             this.vfPageUrl = { data: selectedUrl };
             this.buildIframeSrc();
         }
+    }
+
+    /** True in Experience Builder, where a static stand-in replaces the Visualforce frame. */
+    get isSitePreview() {
+        return SITE_PREVIEW_HOST.test(window.location.hostname);
+    }
+
+    get previewFields() {
+        return PREVIEW_FIELDS;
     }
 
     /** Accessible name for the iframe (WCAG 4.1.2); falls back when the visible label is blank. */

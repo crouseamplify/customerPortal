@@ -2,8 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { LOCATION_TYPE_ICONS, LOCATION_TYPE_SHORT_LABELS, DEFAULT_LOCATION_ICON, isVerifiedStatus } from 'c/shippingAddressUtils';
 import { formatRange, parseRange } from 'c/shippingAddressHoursPicker';
 
-const PAGE_SIZE = 10;
-const MAX_PAGE_BUTTONS = 5;
+const DEFAULT_PAGE_SIZE = 10;
 const ALL_TYPES = '';
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 const SORT_FIELDS = { building: 'building', address: 'address' };
@@ -24,6 +23,7 @@ export default class ShippingAddressList extends LightningElement {
     sortField = SORT_FIELDS.building;
     sortAscending = true;
     pageNumber = 1;
+    pageSize = DEFAULT_PAGE_SIZE;
     _addresses = [];
 
     /**
@@ -38,7 +38,7 @@ export default class ShippingAddressList extends LightningElement {
         this._addresses = Array.isArray(value) ? value : [];
         // Open on the page that holds the just-saved row, so the highlight is visible.
         const index = this.highlightId ? this.filteredRows.findIndex((row) => row.id === this.highlightId) : -1;
-        this.pageNumber = index >= 0 ? Math.floor(index / PAGE_SIZE) + 1 : 1;
+        this.pageNumber = index >= 0 ? Math.floor(index / this.pageSize) + 1 : 1;
     }
 
     get hasAddresses() {
@@ -78,48 +78,17 @@ export default class ShippingAddressList extends LightningElement {
     }
 
     get pageCount() {
-        return Math.max(1, Math.ceil(this.filteredRows.length / PAGE_SIZE));
+        return Math.max(1, Math.ceil(this.filteredRows.length / this.pageSize));
     }
 
     get visibleRows() {
         const page = Math.min(this.pageNumber, this.pageCount);
-        const start = (page - 1) * PAGE_SIZE;
-        return this.filteredRows.slice(start, start + PAGE_SIZE).map((row) => this.decorate(row));
+        const start = (page - 1) * this.pageSize;
+        return this.filteredRows.slice(start, start + this.pageSize).map((row) => this.decorate(row));
     }
 
-    get rangeLabel() {
-        const total = this.filteredRows.length;
-        const start = (Math.min(this.pageNumber, this.pageCount) - 1) * PAGE_SIZE;
-        return `${start + 1}–${Math.min(start + PAGE_SIZE, total)} of ${total}`;
-    }
-
-    get showPager() {
-        return this.pageCount > 1;
-    }
-
-    get pageButtons() {
-        const half = Math.floor(MAX_PAGE_BUTTONS / 2);
-        const first = Math.max(1, Math.min(this.pageNumber - half, this.pageCount - MAX_PAGE_BUTTONS + 1));
-        const last = Math.min(this.pageCount, first + MAX_PAGE_BUTTONS - 1);
-        const buttons = [];
-        for (let page = first; page <= last; page++) {
-            const isCurrent = page === this.pageNumber;
-            buttons.push({
-                page,
-                className: isCurrent ? 'pager__page pager__page_current' : 'pager__page',
-                ariaCurrent: isCurrent ? 'page' : null,
-                ariaLabel: `Page ${page}`
-            });
-        }
-        return buttons;
-    }
-
-    get isFirstPage() {
-        return this.pageNumber <= 1;
-    }
-
-    get isLastPage() {
-        return this.pageNumber >= this.pageCount;
+    get filteredCount() {
+        return this.filteredRows.length;
     }
 
     get buildingAriaSort() {
@@ -155,16 +124,9 @@ export default class ShippingAddressList extends LightningElement {
         this.pageNumber = 1;
     }
 
-    handlePage(event) {
-        this.pageNumber = Number(event.currentTarget.dataset.page);
-    }
-
-    handlePreviousPage() {
-        this.pageNumber = Math.max(1, this.pageNumber - 1);
-    }
-
-    handleNextPage() {
-        this.pageNumber = Math.min(this.pageCount, this.pageNumber + 1);
+    handlePageChange(event) {
+        this.pageNumber = event.detail.pageNumber;
+        this.pageSize = event.detail.pageSize;
     }
 
     handleAdd() {

@@ -19,7 +19,7 @@ const CAPTURE_TIMEOUT_MS = 3000;
  */
 export default class PortalAddressVerify extends LightningElement {
     /** Visualforce Addrexx page to load. */
-    @api pageName = 'ShippingAddressValidation';
+    @api pageName = 'CustomerPortalLWCAddrexx';
     /** Optional notice shown under the Verification panel. */
     @api notice;
 

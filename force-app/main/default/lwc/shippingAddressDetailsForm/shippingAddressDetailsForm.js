@@ -1,6 +1,7 @@
 import { LightningElement, api, wire } from 'lwc';
 import getFormOptions from '@salesforce/apex/ShippingAddressController.getFormOptions';
 import { LOCATION_TYPE_ICONS, DEFAULT_LOCATION_ICON } from 'c/shippingAddressUtils';
+import { parseRange } from 'c/shippingAddressHoursPicker';
 
 const YES = 'Yes';
 const EMPTY_DETAILS = {
@@ -15,6 +16,28 @@ const EMPTY_DETAILS = {
     hours: '',
     vatId: ''
 };
+
+const REQUIRED_TEXT_FIELDS = ['buildingName', 'locationType', 'palletsAtGround', 'loadingDock', 'elevator', 'flightsOfStairs'];
+
+/**
+ * Whether every required question is answered, by the same rules as validate() but without showing
+ * errors. Parents use it to keep Save off until the form is complete.
+ * @param {Object} details SiteDetails from the change event
+ * @param {boolean} showVat Whether a VAT ID is required
+ * @returns {boolean} True when complete
+ */
+export function isDetailsComplete(details, showVat) {
+    if (!details) {
+        return false;
+    }
+    const filled = (value) => String(value ?? '').trim() !== '';
+    return REQUIRED_TEXT_FIELDS.every((field) => filled(details[field]))
+        && (details.loadingDock !== YES || filled(details.palletJack))
+        && (details.deliveryDays?.length ?? 0) > 0
+        // Unreadable old hours text doesn't count: the user has to pick new times.
+        && parseRange(details.hours) !== null
+        && (!showVat || filled(details.vatId));
+}
 
 /**
  * Site-detail questions shared by the add, edit and complete views.
@@ -115,6 +138,9 @@ export default class ShippingAddressDetailsForm extends LightningElement {
     }
 
     handleTextChange(event) {
+        // lightning-input's change event crosses shadow boundaries; without this the parent also gets the
+        // raw text as the form's value and every other answer is wiped.
+        event.stopPropagation();
         this.update(event.target.dataset.field, event.target.value ?? '');
     }
 

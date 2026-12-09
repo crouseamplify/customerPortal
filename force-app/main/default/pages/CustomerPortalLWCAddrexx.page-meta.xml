@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ApexPage xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <availableInTouch>false</availableInTouch>
+    <confirmationTokenRequired>false</confirmationTokenRequired>
+    <description>Used only by the customer portal LWCs (shippingAddressManager Add step, PD Scheduling address form via portalAddressVerify); not by the flows. Variant of GenericAddressValidation. Same controller, Addrexx script and postMessage contract; only layout and styling differ (status rows hidden, lighter labels, more spacing).</description>
+    <label>CustomerPortalLWCAddrexx</label>
+</ApexPage>

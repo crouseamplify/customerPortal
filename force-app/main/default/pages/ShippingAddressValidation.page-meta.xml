@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<ApexPage xmlns="http://soap.sforce.com/2006/04/metadata">
-    <apiVersion>66.0</apiVersion>
-    <availableInTouch>false</availableInTouch>
-    <confirmationTokenRequired>false</confirmationTokenRequired>
-    <description>Shipping address variant of GenericAddressValidation for the portal Add Shipping Address LWC. Same controller, Addrexx script and postMessage contract; only layout and styling differ (status rows hidden, lighter labels, more spacing).</description>
-    <label>ShippingAddressValidation</label>
-</ApexPage>

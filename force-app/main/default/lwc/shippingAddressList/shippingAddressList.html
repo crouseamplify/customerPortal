@@ -119,23 +119,12 @@
                         </template>
                     </tbody>
                 </table>
-                <div lwc:if={showPager} class="pager">
-                    <span>{rangeLabel}</span>
-                    <nav class="pager__pages" aria-label="Pages">
-                        <button class="pager__page" aria-label="Previous page" disabled={isFirstPage} onclick={handlePreviousPage}>‹</button>
-                        <template for:each={pageButtons} for:item="button">
-                            <button
-                                key={button.page}
-                                class={button.className}
-                                data-page={button.page}
-                                aria-label={button.ariaLabel}
-                                aria-current={button.ariaCurrent}
-                                onclick={handlePage}
-                            >{button.page}</button>
-                        </template>
-                        <button class="pager__page" aria-label="Next page" disabled={isLastPage} onclick={handleNextPage}>›</button>
-                    </nav>
-                </div>
+                <c-portal-pager
+                    total-items={filteredCount}
+                    page-number={pageNumber}
+                    page-size={pageSize}
+                    onpagechange={handlePageChange}
+                ></c-portal-pager>
             </div>
         </template>
         <template lwc:else>
@@ -145,9 +134,9 @@
 
     <template lwc:else>
         <div class="empty">
-            <lightning-icon icon-name="utility:package" size="medium" alternative-text=""></lightning-icon>
+            <lightning-icon icon-name="utility:location" size="medium" alternative-text=""></lightning-icon>
             <h2 class="empty__title">No shipping addresses yet</h2>
-            <p class="empty__text">Add the first place we should deliver your materials. We can't ship to P.O. boxes.</p>
+            <p class="empty__text">Add the first place we should deliver your materials.<br />We can't ship to P.O. boxes.</p>
             <button class="slds-button slds-button_brand toolbar__add" onclick={handleAdd}>
                 <lightning-icon icon-name="utility:add" size="x-small" alternative-text=""></lightning-icon>
                 Add shipping address

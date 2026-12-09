@@ -7,3 +7,8 @@
 .busy {
     min-height: 6rem;
 }
+
+.account-picker {
+    max-width: 24rem;
+    margin-bottom: var(--slds-g-spacing-4, 1rem);
+}

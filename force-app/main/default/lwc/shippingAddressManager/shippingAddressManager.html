@@ -4,6 +4,17 @@
         <p class="lede">Add a new shipping address or edit delivery details for an existing one. Changes to an existing address don't change orders you've already submitted.</p>
         <hr class="rule" />
 
+        <div lwc:if={hasAccountChoice} class="account-picker">
+            <lightning-combobox
+                label="Organization"
+                value={accountId}
+                options={accountChoices}
+                disabled={isLoading}
+                onchange={handleAccountChange}
+            ></lightning-combobox>
+        </div>
+        <p lwc:elseif={singleAccountName} class="account-picker">Organization: <strong>{singleAccountName}</strong></p>
+
         <div lwc:if={banner} class="alert alert_success" role="status">
             <lightning-icon icon-name="utility:success" size="x-small" alternative-text=""></lightning-icon>
             <div class="banner__body">
@@ -23,6 +34,8 @@
             <div><strong>We couldn't load your shipping addresses</strong>{loadError}</div>
         </div>
 
+        <p lwc:if={hasNoAccounts} class="slds-text-color_weak">No organizations available. Contact Support if you need access.</p>
+
         <div class="busy">
             <lightning-spinner lwc:if={isLoading} alternative-text="Loading shipping addresses" size="medium"></lightning-spinner>
             <c-shipping-address-list
@@ -38,6 +51,7 @@
     <template lwc:if={isAdd}>
         <c-shipping-address-add
             show-breadcrumb
+            account-id={accountId}
             test-user-id={testUserId}
             onsaved={handleSaved}
             oncancel={handleCancel}
@@ -47,6 +61,7 @@
     <template lwc:if={isEdit}>
         <c-shipping-address-edit
             record-id={editId}
+            account-id={accountId}
             test-user-id={testUserId}
             mode={editMode}
             show-breadcrumb

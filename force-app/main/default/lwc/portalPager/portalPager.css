@@ -1,0 +1,76 @@
+@import 'c/portalStyles';
+
+/* The bottom strip of a table card (style C). Page actions (Save, Submit) go in their own row below. */
+.pager {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.6rem 0.75rem;
+    border-top: 1px solid var(--portal-border);
+    font-size: 0.75rem;
+    color: var(--portal-muted);
+    background: var(--portal-surface-alt);
+}
+
+.pager__summary {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.pager__size {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.pager__size-select {
+    height: 1.6rem;
+    padding: 0 0.25rem;
+    border: 1px solid var(--portal-border);
+    border-radius: 4px;
+    font: inherit;
+    color: var(--portal-text);
+    background: var(--dxp-g-root, #fff);
+}
+
+.pager__size-select:focus,
+.pager__page:focus-visible {
+    outline: none;
+    border-color: var(--portal-brand);
+    box-shadow: 0 0 0 2px var(--portal-focus-ring);
+}
+
+.pager__pages {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.pager__page {
+    min-width: 1.8rem;
+    height: 1.6rem;
+    border: 1px solid var(--portal-border);
+    border-radius: 4px;
+    background: var(--dxp-g-root, #fff);
+    font: inherit;
+    color: var(--portal-text);
+    cursor: pointer;
+}
+
+.pager__page:disabled {
+    color: var(--portal-muted);
+    cursor: default;
+}
+
+.pager__page_current {
+    background: var(--portal-brand);
+    border-color: var(--portal-brand);
+    color: var(--dxp-g-brand-contrast, #fff);
+}
+
+.pager__gap {
+    padding: 0 2px;
+}

@@ -4,10 +4,11 @@ import saveDetails from '@salesforce/apex/ShippingAddressController.saveDetails'
 import deactivateAddress from '@salesforce/apex/ShippingAddressController.deactivateAddress';
 import startTracking from '@salesforce/apex/ShippingAddressController.startTracking';
 import ShippingAddressDeactivateModal from 'c/shippingAddressDeactivateModal';
-import { buildTrackingContext, errorMessage, isVerifiedStatus } from 'c/shippingAddressUtils';
+import { buildTrackingContext } from 'c/portalTracking';
+import { errorMessage, isVerifiedStatus } from 'c/shippingAddressUtils';
+import { isDetailsComplete } from 'c/shippingAddressDetailsForm';
 
 const MODE_COMPLETE = 'complete';
-const TRACKING_NAME = 'LWC | Edit Shipping Address';
 
 /**
  * Edit the site details of one shipping address, or finish an address with missing details
@@ -26,6 +27,8 @@ export default class ShippingAddressEdit extends LightningElement {
     @api mode = 'edit';
     /** Show the "Shipping addresses" breadcrumb (hide when embedded elsewhere). */
     @api showBreadcrumb = false;
+    /** Account (organization) the address belongs to; blank = the user's own account. */
+    @api accountId;
     /** TESTING ONLY (remove before leaving the dev sandbox): see PortalTestUser. */
     @api testUserId;
 
@@ -35,13 +38,14 @@ export default class ShippingAddressEdit extends LightningElement {
     isSaving = false;
     loadError;
     saveError;
-    trackingCycleId;
+    trackingEventId;
+    savedDetailsKey;
 
     connectedCallback() {
         this.load();
-        startTracking({ context: buildTrackingContext(TRACKING_NAME) })
-            .then((cycleId) => {
-                this.trackingCycleId = cycleId;
+        startTracking({ context: buildTrackingContext(), eventName: 'EDIT_STARTED', addressId: this.recordId, accountId: this.accountId, testUserId: this.testUserId })
+            .then((eventId) => {
+                this.trackingEventId = eventId;
             })
             .catch(() => {
                 // Tracking is best-effort and never blocks editing.
@@ -94,11 +98,18 @@ export default class ShippingAddressEdit extends LightningElement {
         return this.isSaving;
     }
 
+    /** Save stays off until something changed and every required question is answered. */
+    get isSaveDisabled() {
+        return this.isSaving
+            || detailsKey(this.details) === this.savedDetailsKey
+            || !isDetailsComplete(this.details, this.address?.requiresVat);
+    }
+
     async load() {
         this.isLoading = true;
         this.loadError = undefined;
         try {
-            this.address = await getAddress({ addressId: this.recordId, testUserId: this.testUserId });
+            this.address = await getAddress({ addressId: this.recordId, accountId: this.accountId, testUserId: this.testUserId });
             this.details = {
                 buildingName: this.address.buildingName ?? '',
                 locationType: this.address.locationType ?? '',
@@ -111,6 +122,7 @@ export default class ShippingAddressEdit extends LightningElement {
                 hours: this.address.hours ?? '',
                 vatId: this.address.vatId ?? ''
             };
+            this.savedDetailsKey = detailsKey(this.details);
         } catch (error) {
             this.loadError = errorMessage(error);
         } finally {
@@ -133,7 +145,7 @@ export default class ShippingAddressEdit extends LightningElement {
             const result = await saveDetails({
                 addressId: this.recordId,
                 details: this.details,
-                flowCycleId: this.trackingCycleId, testUserId: this.testUserId
+                trackingEventId: this.trackingEventId, accountId: this.accountId, testUserId: this.testUserId
             });
             this.dispatchEvent(new CustomEvent('saved', {
                 detail: {
@@ -163,7 +175,7 @@ export default class ShippingAddressEdit extends LightningElement {
         this.saveError = undefined;
         this.isSaving = true;
         try {
-            await deactivateAddress({ addressId: this.recordId, flowCycleId: this.trackingCycleId, testUserId: this.testUserId });
+            await deactivateAddress({ addressId: this.recordId, trackingEventId: this.trackingEventId, accountId: this.accountId, testUserId: this.testUserId });
             this.dispatchEvent(new CustomEvent('deactivated', {
                 detail: { addressId: this.recordId, buildingName: this.address.buildingName }
             }));
@@ -181,4 +193,21 @@ export default class ShippingAddressEdit extends LightningElement {
     handleAddNew() {
         this.dispatchEvent(new CustomEvent('addnew'));
     }
+}
+
+/**
+ * Comparable form of the answers: trimmed text and sorted days, so retyping the same value or
+ * re-picking the same days doesn't count as a change.
+ * @param {Object} details Form answers
+ * @returns {string} Key
+ */
+function detailsKey(details) {
+    if (!details) {
+        return '';
+    }
+    const normalized = {};
+    for (const [field, value] of Object.entries(details)) {
+        normalized[field] = Array.isArray(value) ? [...value].sort() : String(value ?? '').trim();
+    }
+    return JSON.stringify(normalized, Object.keys(normalized).sort());
 }

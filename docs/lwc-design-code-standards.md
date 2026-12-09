@@ -110,7 +110,7 @@ Standards settled while building the shipping address LWCs (December 2026). Use 
 
 ### Addrexx (address verification)
 - Keep the Visualforce iframe; Addrexx needs a normal page (it injects jQuery and finds fields by `addrexxid` across the document), which an LWC can't provide.
-- For a different look, make a **variant page** (e.g. `ShippingAddressValidation`) with:
+- For a different look, make a **variant page** (e.g. `CustomerPortalLWCAddrexx`) with:
   - the same controller (`GenericAddressValidationController`), the same loader script, and the same `addrexxid` fields in the same order;
   - the same postMessage contract (`addressValidated`, and replies to `captureValues`);
   - its own styles only.
@@ -140,5 +140,5 @@ Standards settled while building the shipping address LWCs (December 2026). Use 
 | Table, pager, sort, row actions | `force-app/main/default/lwc/shippingAddressList/` |
 | Manager / view-state pattern | `force-app/main/default/lwc/shippingAddressManager/` |
 | Controller → system-mode service | `force-app/main/default/classes/ShippingAddressController.cls`, `ShippingAddressDataService.cls` |
-| Addrexx variant page | `force-app/main/default/pages/ShippingAddressValidation.page` |
+| Addrexx variant page | `force-app/main/default/pages/CustomerPortalLWCAddrexx.page` |
 | Toggle options mockup (with "View by" values) | `mockups/yes-no-toggle-options.html` |

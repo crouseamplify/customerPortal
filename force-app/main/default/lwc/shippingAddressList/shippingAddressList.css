@@ -217,45 +217,6 @@
     justify-content: center;
 }
 
-/* Pager */
-.pager {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0.6rem 0.75rem;
-    border-top: 1px solid var(--sa-border);
-    font-size: 0.75rem;
-    color: var(--sa-muted);
-    background: var(--sa-surface-alt);
-}
-
-.pager__pages {
-    display: flex;
-    gap: 4px;
-}
-
-.pager__page {
-    min-width: 1.8rem;
-    height: 1.6rem;
-    border: 1px solid var(--sa-border);
-    border-radius: 4px;
-    background: var(--dxp-g-root, #fff);
-    font: inherit;
-    color: var(--sa-text);
-    cursor: pointer;
-}
-
-.pager__page:disabled {
-    color: var(--sa-muted);
-    cursor: default;
-}
-
-.pager__page_current {
-    background: var(--sa-brand);
-    border-color: var(--sa-brand);
-    color: var(--dxp-g-brand-contrast, #fff);
-}
-
 /* Empty and no-match states */
 .empty,
 .no-match {
@@ -282,7 +243,7 @@
 }
 
 .empty__text {
-    max-width: 40ch;
+    max-width: 60ch;
     margin: 0 auto 1rem;
     font-size: 0.875rem;
 }

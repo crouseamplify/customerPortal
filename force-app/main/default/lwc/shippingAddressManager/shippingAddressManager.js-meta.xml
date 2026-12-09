@@ -11,8 +11,8 @@
     <targetConfigs>
         <!-- TESTING ONLY: remove before leaving the dev sandbox -->
         <targetConfig targets="lightningCommunity__Default">
-            <property name="testUserId" type="String" label="Test User ID (testing only)" default="005AK000008yTAeYAM"
-                description="Sandbox only: internal users (e.g. an admin in Experience Builder) see this user's addresses. Ignored for portal users and in production. Default: Courtney Ortega."/>
+            <property name="testUserId" type="String" label="Test User ID (testing only)"
+                description="Sandbox only: internal users (e.g. an admin in Experience Builder) see this user's addresses. Ignored for portal users and in production."/>
         </targetConfig>
     </targetConfigs>
 </LightningComponentBundle>

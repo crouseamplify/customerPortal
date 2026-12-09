@@ -50,6 +50,7 @@ public with sharing class PdSchedulingController {
                 dashboard.sessions.add(new SessionRow(appointment, status));
             }
             dashboard.topics = buildTopics(dashboard.sessions);
+            ShippingAddressDataService.useDefaultAccount();
             for (Shipping_Address__c address : ShippingAddressDataService.getAddressesInScope()) {
                 dashboard.addresses.add(new AddressOption(address));
             }

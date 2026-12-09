@@ -1,9 +1,10 @@
 import { LightningElement, api } from 'lwc';
 import createAddress from '@salesforce/apex/ShippingAddressController.createAddress';
 import startTracking from '@salesforce/apex/ShippingAddressController.startTracking';
-import { buildTrackingContext, errorMessage, isTrustedAddressMessage, isVerifiedStatus } from 'c/shippingAddressUtils';
+import { buildTrackingContext } from 'c/portalTracking';
+import { errorMessage, isTrustedAddressMessage, isVerifiedStatus } from 'c/shippingAddressUtils';
+import { isDetailsComplete } from 'c/shippingAddressDetailsForm';
 
-const TRACKING_NAME = 'LWC | Add Shipping Address';
 const ADDRESS_MESSAGE = 'addressValidated';
 const CAPTURE_TIMEOUT_MS = 3000;
 const US_COUNTRIES = new Set(['united states', 'us', 'usa']);
@@ -21,6 +22,8 @@ const US_COUNTRIES = new Set(['united states', 'us', 'usa']);
 export default class ShippingAddressAdd extends LightningElement {
     /** Show the "Shipping addresses" breadcrumb (hide when embedded elsewhere). */
     @api showBreadcrumb = false;
+    /** Account (organization) the new address is saved under; blank = the user's own account. */
+    @api accountId;
     /** TESTING ONLY (remove before leaving the dev sandbox): see PortalTestUser. */
     @api testUserId;
 
@@ -28,15 +31,15 @@ export default class ShippingAddressAdd extends LightningElement {
     details = { deliveryDays: [] };
     isSaving = false;
     saveError;
-    trackingCycleId;
+    trackingEventId;
     pendingCapture;
     _boundMessageHandler = this.handleAddressMessage.bind(this);
 
     connectedCallback() {
         window.addEventListener('message', this._boundMessageHandler);
-        startTracking({ context: buildTrackingContext(TRACKING_NAME) })
-            .then((cycleId) => {
-                this.trackingCycleId = cycleId;
+        startTracking({ context: buildTrackingContext(), eventName: 'ADD_STARTED', addressId: null, accountId: this.accountId, testUserId: this.testUserId })
+            .then((eventId) => {
+                this.trackingEventId = eventId;
             })
             .catch(() => {
                 // Tracking is best-effort and never blocks adding an address.
@@ -45,6 +48,11 @@ export default class ShippingAddressAdd extends LightningElement {
 
     disconnectedCallback() {
         window.removeEventListener('message', this._boundMessageHandler);
+    }
+
+    /** Save stays off until every required question is answered (the address is checked on save). */
+    get isSaveDisabled() {
+        return this.isSaving || !isDetailsComplete(this.details, this.showVat);
     }
 
     get hasAddress() {
@@ -124,7 +132,7 @@ export default class ShippingAddressAdd extends LightningElement {
                     verificationStatus: address.addressStatus,
                     details: this.details
                 },
-                flowCycleId: this.trackingCycleId, testUserId: this.testUserId
+                trackingEventId: this.trackingEventId, accountId: this.accountId, testUserId: this.testUserId
             });
             this.dispatchEvent(new CustomEvent('saved', {
                 detail: { addressId, buildingName: this.details.buildingName, action: 'added' }
