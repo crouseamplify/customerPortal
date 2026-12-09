@@ -1,4 +1,6 @@
 import { LightningElement, api } from 'lwc';
+import { loadStyle } from 'lightning/platformResourceLoader';
+import PORTAL_FONTS from '@salesforce/resourceUrl/PortalLightningOutFonts';
 import getAccountOptions from '@salesforce/apex/ShippingAddressController.getAccountOptions';
 import getAddresses from '@salesforce/apex/ShippingAddressController.getAddresses';
 import startTracking from '@salesforce/apex/ShippingAddressController.startTracking';
@@ -6,6 +8,8 @@ import { buildTrackingContext } from 'c/portalTracking';
 import { errorMessage } from 'c/shippingAddressUtils';
 
 const VIEW = { LIST: 'list', ADD: 'add', EDIT: 'edit' };
+// Lightning Out 2.0 runs the component in a frame whose URL is .../lightningout/container?componentName=...
+const IS_LIGHTNING_OUT = /lightningout/i.test(window.location.href);
 
 /**
  * Shipping Addresses page for the customer portal (replaces the CALM Portal View, Add New and
@@ -16,7 +20,6 @@ export default class ShippingAddressManager extends LightningElement {
     /**
      * TESTING ONLY (remove before leaving the dev sandbox): manage this user's addresses instead of the
      * signed-in user's. Apex honors it only in a sandbox and only for internal users (see PortalTestUser).
-     * Defaults to test user Courtney Ortega.
      */
     @api testUserId;
 
@@ -30,9 +33,41 @@ export default class ShippingAddressManager extends LightningElement {
     editMode;
     highlightId;
     banner;
+    resizeObserver;
+    lastHeight = 0;
 
     connectedCallback() {
+        if (IS_LIGHTNING_OUT) {
+            // Portal fonts and a white page; the site's theme hooks don't exist under Lightning Out.
+            // Not loaded on the portal site, where this stylesheet would override the site theme.
+            loadStyle(this, `${PORTAL_FONTS}/portalFonts.css`).catch(() => {});
+        }
         this.loadAccounts();
+    }
+
+    renderedCallback() {
+        if (!IS_LIGHTNING_OUT || this.resizeObserver) {
+            return;
+        }
+        const root = this.template.querySelector('.root');
+        if (!root) {
+            return;
+        }
+        // Lightning Out 2.0 doesn't auto-size its frame, so report the content height to the host page,
+        // which sets the element's height on 'contentresize'.
+        this.resizeObserver = new ResizeObserver(() => {
+            const height = Math.ceil(root.getBoundingClientRect().height);
+            if (height === this.lastHeight) {
+                return;
+            }
+            this.lastHeight = height;
+            this.dispatchEvent(new CustomEvent('contentresize', { detail: { height }, bubbles: true, composed: true }));
+        });
+        this.resizeObserver.observe(root);
+    }
+
+    disconnectedCallback() {
+        this.resizeObserver?.disconnect();
     }
 
     /** Organization choices for the combobox (more than one account). */

@@ -12,3 +12,25 @@
     max-width: 24rem;
     margin-bottom: var(--slds-g-spacing-4, 1rem);
 }
+
+/* No-organizations state: same look as the list's empty state */
+.empty {
+    padding: 3rem 1rem;
+    text-align: center;
+    border: 1px dashed var(--sa-border);
+    border-radius: var(--sa-radius);
+}
+
+.empty__title {
+    margin: 0.5rem 0 0.25rem;
+    font-family: var(--dxp-s-text-heading-medium-font-family, inherit);
+    font-size: var(--dxp-s-text-heading-medium-font-size, 1.125rem);
+    font-weight: var(--dxp-s-text-heading-medium-font-weight, 700);
+    color: var(--dxp-s-text-heading-medium-color, var(--sa-text));
+}
+
+.empty__text {
+    max-width: 60ch;
+    margin: 0 auto;
+    font-size: 0.875rem;
+}

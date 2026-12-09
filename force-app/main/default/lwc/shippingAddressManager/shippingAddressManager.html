@@ -1,74 +1,80 @@
 <template>
-    <template lwc:if={isList}>
-        <h2 class="page-title">Shipping addresses</h2>
-        <p class="lede">Add a new shipping address or edit delivery details for an existing one. Changes to an existing address don't change orders you've already submitted.</p>
-        <hr class="rule" />
+    <div class="root">
+        <template lwc:if={isList}>
+            <h2 class="page-title">Shipping addresses</h2>
+            <p class="lede">Add a new shipping address or edit delivery details for an existing one. Changes to an existing address don't change orders you've already submitted.</p>
+            <hr class="rule" />
 
-        <div lwc:if={hasAccountChoice} class="account-picker">
-            <lightning-combobox
-                label="Organization"
-                value={accountId}
-                options={accountChoices}
-                disabled={isLoading}
-                onchange={handleAccountChange}
-            ></lightning-combobox>
-        </div>
-        <p lwc:elseif={singleAccountName} class="account-picker">Organization: <strong>{singleAccountName}</strong></p>
-
-        <div lwc:if={banner} class="alert alert_success" role="status">
-            <lightning-icon icon-name="utility:success" size="x-small" alternative-text=""></lightning-icon>
-            <div class="banner__body">
-                <strong>{banner.title}</strong>{banner.text}
-                <div lwc:if={hasOpenOrderNote} class="slds-m-top_xx-small">{banner.note}</div>
+            <div lwc:if={hasAccountChoice} class="account-picker">
+                <lightning-combobox
+                    label="Organization"
+                    value={accountId}
+                    options={accountChoices}
+                    disabled={isLoading}
+                    onchange={handleAccountChange}
+                ></lightning-combobox>
             </div>
-            <lightning-button-icon
-                icon-name="utility:close"
-                variant="bare"
-                alternative-text="Dismiss message"
-                onclick={handleDismissBanner}
-            ></lightning-button-icon>
-        </div>
+            <p lwc:elseif={singleAccountName} class="account-picker">Organization: <strong>{singleAccountName}</strong></p>
 
-        <div lwc:if={loadError} class="alert alert_error" role="alert">
-            <lightning-icon icon-name="utility:error" size="x-small" alternative-text=""></lightning-icon>
-            <div><strong>We couldn't load your shipping addresses</strong>{loadError}</div>
-        </div>
+            <div lwc:if={banner} class="alert alert_success" role="status">
+                <lightning-icon icon-name="utility:success" size="x-small" alternative-text=""></lightning-icon>
+                <div class="banner__body">
+                    <strong>{banner.title}</strong>{banner.text}
+                    <div lwc:if={hasOpenOrderNote} class="slds-m-top_xx-small">{banner.note}</div>
+                </div>
+                <lightning-button-icon
+                    icon-name="utility:close"
+                    variant="bare"
+                    alternative-text="Dismiss message"
+                    onclick={handleDismissBanner}
+                ></lightning-button-icon>
+            </div>
 
-        <p lwc:if={hasNoAccounts} class="slds-text-color_weak">No organizations available. Contact Support if you need access.</p>
+            <div lwc:if={loadError} class="alert alert_error" role="alert">
+                <lightning-icon icon-name="utility:error" size="x-small" alternative-text=""></lightning-icon>
+                <div><strong>We couldn't load your shipping addresses</strong>{loadError}</div>
+            </div>
 
-        <div class="busy">
-            <lightning-spinner lwc:if={isLoading} alternative-text="Loading shipping addresses" size="medium"></lightning-spinner>
-            <c-shipping-address-list
-                lwc:if={showList}
-                addresses={addresses}
-                highlight-id={highlightId}
-                onadd={handleAdd}
-                onedit={handleEdit}
-            ></c-shipping-address-list>
-        </div>
-    </template>
+            <div lwc:if={hasNoAccounts} class="empty">
+                <lightning-icon icon-name="utility:company" size="medium" alternative-text=""></lightning-icon>
+                <h2 class="empty__title">No organizations available</h2>
+                <p class="empty__text">Contact Support if you need access.</p>
+            </div>
 
-    <template lwc:if={isAdd}>
-        <c-shipping-address-add
-            show-breadcrumb
-            account-id={accountId}
-            test-user-id={testUserId}
-            onsaved={handleSaved}
-            oncancel={handleCancel}
-        ></c-shipping-address-add>
-    </template>
+            <div class="busy">
+                <lightning-spinner lwc:if={isLoading} alternative-text="Loading shipping addresses" size="medium"></lightning-spinner>
+                <c-shipping-address-list
+                    lwc:if={showList}
+                    addresses={addresses}
+                    highlight-id={highlightId}
+                    onadd={handleAdd}
+                    onedit={handleEdit}
+                ></c-shipping-address-list>
+            </div>
+        </template>
 
-    <template lwc:if={isEdit}>
-        <c-shipping-address-edit
-            record-id={editId}
-            account-id={accountId}
-            test-user-id={testUserId}
-            mode={editMode}
-            show-breadcrumb
-            onsaved={handleSaved}
-            ondeactivated={handleDeactivated}
-            oncancel={handleCancel}
-            onaddnew={handleAdd}
-        ></c-shipping-address-edit>
-    </template>
+        <template lwc:if={isAdd}>
+            <c-shipping-address-add
+                show-breadcrumb
+                account-id={accountId}
+                test-user-id={testUserId}
+                onsaved={handleSaved}
+                oncancel={handleCancel}
+            ></c-shipping-address-add>
+        </template>
+
+        <template lwc:if={isEdit}>
+            <c-shipping-address-edit
+                record-id={editId}
+                account-id={accountId}
+                test-user-id={testUserId}
+                mode={editMode}
+                show-breadcrumb
+                onsaved={handleSaved}
+                ondeactivated={handleDeactivated}
+                oncancel={handleCancel}
+                onaddnew={handleAdd}
+            ></c-shipping-address-edit>
+        </template>
+    </div>
 </template>
