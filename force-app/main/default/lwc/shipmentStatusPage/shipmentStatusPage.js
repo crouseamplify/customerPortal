@@ -1,5 +1,4 @@
-import { LightningElement, api, wire } from 'lwc';
-import { CurrentPageReference } from 'lightning/navigation';
+import { LightningElement, api } from 'lwc';
 import getShipmentStatus from '@salesforce/apex/ShipmentStatusController.getShipmentStatus';
 
 const LOAD_ERROR = 'We couldn’t load this shipment status. Refresh the page or contact Customer Care.';
@@ -66,14 +65,11 @@ export default class ShipmentStatusPage extends LightningElement {
     _token;
     toastTimer;
 
-    @wire(CurrentPageReference)
-    handlePageReference(pageReference) {
-        this.pageToken = pageReference?.state?.token;
-        this.pageReferenceKnown = true;
-        this.useToken();
-    }
-
     connectedCallback() {
+        // Read ?token= from the page URL directly: lightning/navigation isn't available in Lightning Out,
+        // where this page runs inside Order Management.
+        this.pageToken = new URLSearchParams(window.location.search).get('token');
+        this.pageReferenceKnown = true;
         this.useToken();
     }
 

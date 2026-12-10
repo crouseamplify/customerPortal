@@ -10,7 +10,6 @@ import getOrderDetail from '@salesforce/apex/OrderAllocationController.getOrderD
 import saveSite from '@salesforce/apex/OrderAllocationController.saveSite';
 import saveDraft from '@salesforce/apex/OrderAllocationController.saveDraft';
 import submitOrder from '@salesforce/apex/OrderAllocationController.submitOrder';
-import basePath from '@salesforce/community/basePath';
 
 // Lightning Out 2.0 runs the component in a frame whose URL is .../lightningout/container?componentName=...
 const IS_LIGHTNING_OUT = /lightningout/i.test(window.location.href);
@@ -1425,9 +1424,12 @@ export default class OrderAllocationManager extends LightningElement {
         return this.missingAddressDetails.join(', ');
     }
 
-    /** From the Automation_Default record (Portal_Shipping_Addresses_URL__c); else the Experience site's page. */
+    /**
+     * From the Automation_Default record (Portal_Shipping_Addresses_URL__c); else the Experience site's page,
+     * relative to this page (@salesforce/community/basePath would stop the component loading in Lightning Out).
+     */
     get shippingAddressesUrl() {
-        return this.configuredShippingAddressesUrl || `${basePath || ''}/shipping-address`;
+        return this.configuredShippingAddressesUrl || 'shipping-address';
     }
 
     get hasSubmitProblems() {
