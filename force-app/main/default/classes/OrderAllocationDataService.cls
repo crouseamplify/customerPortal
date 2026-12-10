@@ -1,7 +1,7 @@
 /**
  * Queries for the Order Allocation Manager (c/orderAllocationManager). Runs in system mode, like the
- * portal flows it replaces, so every query is limited to the user's accounts: their contact account and every
- * account below it in the hierarchy (Account.ParentId), plus accounts their contact has a current Affiliation to. Only OrderAllocationController and
+ * portal flows it replaces, so every query is limited to the organization picked in the component: the user's
+ * contact account or an account they have an Affiliation to (see useAccount). Only OrderAllocationController and
  * OrderAllocationSaveService should call this class.
  *
  * Order rules match CALM_Portal_Blanket_Sales_Order_Show_BSO_Details, except: orders with an RMA in progress or
@@ -27,13 +27,12 @@ public without sharing class OrderAllocationDataService {
     private static final Integer MAX_ORDERS = 500;
     private static final Integer MAX_ROWS = 2000;
 
-    /** Lets tests stand in for a portal user's contact account and affiliated accounts. */
+    /**
+     * Lets tests stand in for a portal user's contact account. While set, useAccount trusts the requested
+     * account (or this one) without checking the user's organization list.
+     */
     @TestVisible
     private static Id accountIdOverride;
-    @TestVisible
-    private static Set<Id> affiliatedAccountIdsOverride;
-    @TestVisible
-    private static Set<Id> hierarchyAccountIdsOverride;
 
     /**
      * The user whose orders to show (see PortalTestUser; testing only).
@@ -45,94 +44,27 @@ public without sharing class OrderAllocationDataService {
     }
 
     /**
-     * The user's contact account, or null for users without a contact.
-     * @param userId User from getScopeUserId
-     * @return Account Id or null
+     * Scopes the transaction to one organization, the same way as Shipping Addresses: the user's contact
+     * account or any account they have an Affiliations__c record for (see ShippingAddressDataService).
+     * @param accountId Organization chosen in the component, or null for the contact's own account
+     * @param testUserId Test User ID from the component properties, or blank
+     * @return The selected account Id
+     * @throws ShippingAddressController.ShippingAddressException when the user has no access to the account
+     * @example
+     * Id accountId = OrderAllocationDataService.useAccount(null, null);
      */
-    public static Id getAccountId(Id userId) {
-        if (accountIdOverride != null) {
-            return accountIdOverride;
+    public static Id useAccount(Id accountId, String testUserId) {
+        if (Test.isRunningTest() && accountIdOverride != null) {
+            return accountId ?? accountIdOverride;
         }
-        List<User> users = [SELECT Contact.AccountId FROM User WHERE Id = :userId WITH SYSTEM_MODE LIMIT 1];
-        return users.isEmpty() ? null : users[0].Contact?.AccountId;
-    }
-
-    /**
-     * Accounts the user's contact has a current Affiliation to. Only the account itself, not accounts below it.
-     * @param userId User from getScopeUserId
-     * @return Account Ids (empty for users without a contact)
-     */
-    public static Set<Id> getAffiliatedAccountIds(Id userId) {
-        if (affiliatedAccountIdsOverride != null) {
-            return affiliatedAccountIdsOverride;
-        }
-        Set<Id> accountIds = new Set<Id>();
-        Id contactId = getContactId(userId);
-        if (contactId == null) {
-            return accountIds;
-        }
-        for (Affiliations__c affiliation : [
-            SELECT Account__c
-            FROM Affiliations__c
-            WHERE Contact__c = :contactId AND Status__c = :AFFILIATION_STATUS_CURRENT AND Account__c != null
-            WITH SYSTEM_MODE
-            LIMIT :MAX_ROWS
-        ]) {
-            accountIds.add(affiliation.Account__c);
-        }
-        return accountIds;
-    }
-
-    /**
-     * The user's contact account and every account below it, down to five levels (Account.ParentId). Materials
-     * Contacts can submit orders on any of these.
-     * @param ownAccountId The user's contact account (from getAccountId)
-     * @return Account Ids (empty for users without a contact account)
-     */
-    public static Set<Id> getHierarchyAccountIds(Id ownAccountId) {
-        if (hierarchyAccountIdsOverride != null) {
-            return hierarchyAccountIdsOverride.clone();
-        }
-        Set<Id> accountIds = new Set<Id>();
-        if (ownAccountId == null) {
-            return accountIds;
-        }
-        accountIds.add(ownAccountId);
-        // Five levels is as deep as SOQL can follow the parent relationship in one query
-        for (Account child : [
-            SELECT Id
-            FROM Account
-            WHERE ParentId = :ownAccountId
-                OR Parent.ParentId = :ownAccountId
-                OR Parent.Parent.ParentId = :ownAccountId
-                OR Parent.Parent.Parent.ParentId = :ownAccountId
-                OR Parent.Parent.Parent.Parent.ParentId = :ownAccountId
-            WITH SYSTEM_MODE
-            LIMIT :MAX_ROWS
-        ]) {
-            accountIds.add(child.Id);
-        }
-        return accountIds;
-    }
-
-    /**
-     * The accounts whose orders the user can manage: their hierarchy plus current affiliations.
-     * @param userId User from getScopeUserId
-     * @param hierarchyAccountIds From getHierarchyAccountIds
-     * @return Account Ids (empty for users without a contact account)
-     */
-    public static Set<Id> getScopeAccountIds(Id userId, Set<Id> hierarchyAccountIds) {
-        if (hierarchyAccountIds.isEmpty()) {
-            return new Set<Id>();
-        }
-        Set<Id> accountIds = hierarchyAccountIds.clone();
-        accountIds.addAll(getAffiliatedAccountIds(userId));
-        return accountIds;
+        ShippingAddressDataService.useTestUser(testUserId);
+        ShippingAddressDataService.useAccount(accountId);
+        return ShippingAddressDataService.getSelectedAccountId();
     }
 
     /**
      * Orders the user can allocate, each with its latest request that isn't cancelled.
-     * @param accountIds The user's own and affiliated accounts
+     * @param accountIds The selected organization's account (from useAccount)
      * @return Orders, most recent end date first
      */
     public static List<Blanket_Sales_Orders__c> getOrders(Set<Id> accountIds) {
@@ -176,7 +108,7 @@ public without sharing class OrderAllocationDataService {
 
     /**
      * One order, only if it is on the user's list.
-     * @param accountIds The user's own and affiliated accounts
+     * @param accountIds The selected organization's account (from useAccount)
      * @param orderId Blanket_Sales_Orders__c Id
      * @return The order with its latest request, or null when it isn't in scope
      */
@@ -232,18 +164,17 @@ public without sharing class OrderAllocationDataService {
     }
 
     /**
-     * Shipping addresses the user can pick: on the given accounts or owned by the user, not superseded and active
-     * (the same filter as ShippingAddressDataService.getAddressesInScope, for the scope user).
-     * @param accountIds The user's contact account and the order's account
-     * @param userId User from getScopeUserId
+     * Shipping addresses the user can pick: on the selected organization's account, not superseded and active
+     * (the same filter as ShippingAddressDataService.getAddressesInScope).
+     * @param accountIds The selected organization's account (the order's account)
      * @return Addresses by label
      */
-    public static List<Shipping_Address__c> getShippingAddresses(Set<Id> accountIds, Id userId) {
+    public static List<Shipping_Address__c> getShippingAddresses(Set<Id> accountIds) {
         return [
             SELECT Id, Label__c, Shipping_Street_1__c, Shipping_Street_2__c, Shipping_City__c, Shipping_State__c,
                 Shipping_Zip_Postal_Code__c
             FROM Shipping_Address__c
-            WHERE (Account_Name__c IN :accountIds OR OwnerId = :userId)
+            WHERE Account_Name__c IN :accountIds
                 AND Updated_Shipping_Address__c = null
                 AND Inactive_Shipping_Addresse__c = false
             WITH SYSTEM_MODE

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Portal_Shipping_Addresses_URL__c</fullName>
+    <description>Full URL of the customer portal's Shipping Addresses page, opened in a new tab from the Order Allocation Manager (missing delivery details message). Set per org; after a sandbox refresh it holds production's value until reset. Blank: the Experience site's /shipping-address page.</description>
+    <externalId>false</externalId>
+    <fieldManageability>SubscriberControlled</fieldManageability>
+    <inlineHelpText>Expected format: https://… full URL of the Shipping Addresses page. Leave blank to use the Experience site's /shipping-address page.</inlineHelpText>
+    <label>Portal Shipping Addresses URL</label>
+    <length>255</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

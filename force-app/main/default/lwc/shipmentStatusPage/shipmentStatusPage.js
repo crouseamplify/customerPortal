@@ -33,10 +33,21 @@ function formatDate(value) {
  * Shipment Status Page: one quote's deliveries by location, opened from the quote token link
  * (/shipment-status?token=…) used by order emails, the order flows and the Order Allocation Manager.
  * Guests and portal users both use it. Built from the order-allocation-demo "New" design.
+ * The Order Allocation Manager also shows it inside itself (Lightning Out), passing the order's token.
  */
 export default class ShipmentStatusPage extends LightningElement {
     /** TESTING ONLY (remove before leaving the dev sandbox): token used when the URL has none, e.g. in Experience Builder. */
-    @api testToken = '0426179559435853110605';
+    @api testToken;
+
+    /** Token from the parent component (e.g. the Order Allocation Manager); wins over the page URL's ?token=. */
+    @api
+    get token() {
+        return this._token;
+    }
+    set token(value) {
+        this._token = value;
+        this.useToken();
+    }
 
     status;
     /** The status's locations with every delivery shaped for display (before search and filters). */
@@ -50,11 +61,33 @@ export default class ShipmentStatusPage extends LightningElement {
     expanded = new Set();
     toastMessage = '';
     urlToken;
+    pageToken;
+    pageReferenceKnown = false;
+    _token;
     toastTimer;
 
     @wire(CurrentPageReference)
     handlePageReference(pageReference) {
-        const token = pageReference?.state?.token || this.testToken;
+        this.pageToken = pageReference?.state?.token;
+        this.pageReferenceKnown = true;
+        this.useToken();
+    }
+
+    connectedCallback() {
+        this.useToken();
+    }
+
+    /** Loads the status for the current token: the parent's, else the page URL's, else the test token. */
+    useToken() {
+        const token = this._token || this.pageToken || this.testToken;
+        if (!token) {
+            // Once the page URL is known to have no token, show "We couldn't find this order" instead of loading forever.
+            if (this.pageReferenceKnown) {
+                this.status = null;
+                this.isLoading = false;
+            }
+            return;
+        }
         if (token === this.urlToken) return;
         this.urlToken = token;
         this.loadStatus(token);

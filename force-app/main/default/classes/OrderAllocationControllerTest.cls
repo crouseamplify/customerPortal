@@ -91,7 +91,7 @@ private class OrderAllocationControllerTest {
         useDistrictAccount();
 
         Test.startTest();
-        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null);
+        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null, null);
         Test.stopTest();
 
         Map<String, String> statusByPq = new Map<String, String>();
@@ -106,16 +106,21 @@ private class OrderAllocationControllerTest {
     }
 
     @IsTest
-    static void shouldListAffiliatedAccountOrders_WhenUserHasAffiliation() {
-        useDistrictAccount();
-        OrderAllocationDataService.affiliatedAccountIdsOverride = new Set<Id>{ [SELECT Id FROM Account WHERE Name = :OTHER_DISTRICT].Id };
+    static void shouldListOnlySelectedOrganizationOrders_WhenUserHasAffiliation() {
+        useAffiliatedContact();
+        Id districtId = [SELECT Id FROM Account WHERE Name = :DISTRICT].Id;
 
         Test.startTest();
-        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null);
+        List<ShippingAddressController.AccountOption> options = OrderAllocationController.getAccountOptions(null);
+        List<OrderAllocationController.OrderSummary> ownOrders = OrderAllocationController.getOrders(null, null);
+        List<OrderAllocationController.OrderSummary> affiliatedOrders = OrderAllocationController.getOrders(districtId, null);
         Test.stopTest();
 
-        findOrder(orders, PQ_OTHER_ACCOUNT);
-        Assert.areEqual(5, orders.size(), 'Own listed orders plus the affiliated account\'s order');
+        Assert.areEqual(2, options.size(), 'The contact\'s own account and the affiliated account');
+        Assert.isTrue(options[0].isDefault, 'The contact\'s own account comes first and is the default');
+        Assert.areEqual(1, ownOrders.size(), 'The default shows only the own account\'s orders');
+        findOrder(ownOrders, PQ_OTHER_ACCOUNT);
+        Assert.areEqual(4, affiliatedOrders.size(), 'Picking the affiliated account shows only its listed orders');
     }
 
     @IsTest
@@ -130,7 +135,7 @@ private class OrderAllocationControllerTest {
         ];
 
         Test.startTest();
-        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null);
+        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null, null);
         Test.stopTest();
 
         OrderAllocationController.OrderSummary order = findOrder(orders, PQ_OPEN);
@@ -142,21 +147,23 @@ private class OrderAllocationControllerTest {
     }
 
     @IsTest
-    static void shouldOnlyUseOwnHierarchy_WhenUserHasNoContact() {
-        Id otherDistrictId = [SELECT Id FROM Account WHERE Name = :OTHER_DISTRICT].Id;
+    static void shouldThrow_WhenOrganizationIsNotTheUsers() {
+        useAffiliatedContact();
+        Account unrelated = new Account(Name = 'Unrelated Allocation District');
+        insert unrelated;
 
         Test.startTest();
-        Set<Id> scope = OrderAllocationDataService.getScopeAccountIds(
-            UserInfo.getUserId(), OrderAllocationDataService.getHierarchyAccountIds(otherDistrictId));
-        Set<Id> affiliated = OrderAllocationDataService.getAffiliatedAccountIds(UserInfo.getUserId());
+        try {
+            OrderAllocationController.getOrders(unrelated.Id, null);
+            Assert.fail('Expected AuraHandledException');
+        } catch (AuraHandledException e) {
+            Assert.isTrue(e.getMessage().contains('couldn’t load your orders'), 'User-friendly message');
+        }
         Test.stopTest();
-
-        Assert.areEqual(new Set<Id>{ otherDistrictId }, scope, 'Internal users (no contact) have no affiliations');
-        Assert.isTrue(affiliated.isEmpty(), 'No contact means no affiliations');
     }
 
     @IsTest
-    static void shouldListOrdersBelowUsersAccount_WhenAccountHasChildren() {
+    static void shouldNotListChildAccountOrders_WhenAccountHasChildren() {
         useDistrictAccount();
         Id districtId = [SELECT Id FROM Account WHERE Name = :DISTRICT].Id;
         Account school = new Account(Name = 'Child School', ParentId = districtId);
@@ -166,11 +173,10 @@ private class OrderAllocationControllerTest {
         insert new List<Blanket_Sales_Orders__c>{ buildOrder(school.Id, PQ_CHILD), buildOrder(classroom.Id, PQ_GRANDCHILD) };
 
         Test.startTest();
-        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null);
+        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null, null);
         Test.stopTest();
 
-        Assert.areEqual(school.Id, findOrder(orders, PQ_CHILD).accountId, 'Child account orders are listed with their account');
-        findOrder(orders, PQ_GRANDCHILD);
+        Assert.areEqual(4, orders.size(), 'Only the selected organization\'s own orders, not accounts below it');
     }
 
     @IsTest
@@ -181,10 +187,10 @@ private class OrderAllocationControllerTest {
         OrderAllocationDataService.accountIdOverride = school.Id;
 
         Test.startTest();
-        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null);
+        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null, null);
         Test.stopTest();
 
-        Assert.isTrue(orders.isEmpty(), 'The hierarchy only goes down, not up');
+        Assert.isTrue(orders.isEmpty(), 'Parent account orders aren\'t included');
     }
 
     @IsTest
@@ -192,7 +198,7 @@ private class OrderAllocationControllerTest {
         useDistrictAccount();
 
         Test.startTest();
-        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null);
+        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null, null);
         Test.stopTest();
 
         Assert.areEqual('Adjustment in progress', findOrder(orders, PQ_HIDDEN).lockReason, 'Hidden orders show as locked');
@@ -205,7 +211,7 @@ private class OrderAllocationControllerTest {
         update new Blanket_Sales_Orders__c(Id = orderId(PQ_OPEN), RMA_Status__c = 'RMA in Progress');
 
         Test.startTest();
-        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_OPEN), null);
+        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_OPEN), null, null);
         Test.stopTest();
 
         Assert.areEqual('Return in progress', detail.order.lockReason, 'RMA in progress shows as a return');
@@ -217,7 +223,7 @@ private class OrderAllocationControllerTest {
         useDistrictAccount();
 
         Test.startTest();
-        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null);
+        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null, null);
         Test.stopTest();
 
         Assert.areEqual('Processing', findOrder(orders, PQ_PROCESSING).allocationStatus, 'Raw sync status is hidden');
@@ -228,19 +234,19 @@ private class OrderAllocationControllerTest {
         useDistrictAccount();
 
         Test.startTest();
-        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null);
+        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null, null);
         Test.stopTest();
 
         Assert.areEqual('Not started', findOrder(orders, PQ_NOT_STARTED).allocationStatus, 'No request yet');
     }
 
     @IsTest
-    static void shouldReturnNoOrders_WhenUserHasNoAccount() {
+    static void shouldHaveNoOrganizations_WhenUserHasNoContact() {
         Test.startTest();
-        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null);
+        List<ShippingAddressController.AccountOption> options = OrderAllocationController.getAccountOptions(null);
         Test.stopTest();
 
-        Assert.isTrue(orders.isEmpty(), 'Internal users without a contact see no orders');
+        Assert.isTrue(options.isEmpty(), 'Internal users without a contact have no organizations to pick');
     }
 
     @IsTest
@@ -251,7 +257,7 @@ private class OrderAllocationControllerTest {
         ];
 
         Test.startTest();
-        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_OPEN), null);
+        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_OPEN), null, null);
         Test.stopTest();
 
         Assert.areEqual(1, detail.products.size(), 'Lines with nothing remaining are left out');
@@ -269,7 +275,7 @@ private class OrderAllocationControllerTest {
         useDistrictAccount();
 
         Test.startTest();
-        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_OPEN), null);
+        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_OPEN), null, null);
         Test.stopTest();
 
         Assert.isTrue(detail.canEdit, 'Open request is editable');
@@ -286,7 +292,7 @@ private class OrderAllocationControllerTest {
         useDistrictAccount();
 
         Test.startTest();
-        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_OPEN), null);
+        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_OPEN), null, null);
         Test.stopTest();
 
         Set<String> names = new Set<String>();
@@ -304,7 +310,7 @@ private class OrderAllocationControllerTest {
         useDistrictAccount();
 
         Test.startTest();
-        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_PROCESSING), null);
+        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_PROCESSING), null, null);
         Test.stopTest();
 
         Assert.isFalse(detail.canEdit, 'Synced request is read-only');
@@ -317,7 +323,7 @@ private class OrderAllocationControllerTest {
         useDistrictAccount();
 
         Test.startTest();
-        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_NOT_STARTED), null);
+        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_NOT_STARTED), null, null);
         Test.stopTest();
 
         Assert.isTrue(detail.canEdit, 'Not started orders are editable; the first save creates the request');
@@ -331,7 +337,7 @@ private class OrderAllocationControllerTest {
 
         Test.startTest();
         try {
-            OrderAllocationController.getOrderDetail(otherOrderId, null);
+            OrderAllocationController.getOrderDetail(otherOrderId, null, null);
             Assert.fail('Expected AuraHandledException');
         } catch (AuraHandledException e) {
             Assert.isTrue(e.getMessage().contains('couldn’t load this order'), 'User-friendly message');
@@ -351,7 +357,7 @@ private class OrderAllocationControllerTest {
         insert lines;
 
         Test.startTest();
-        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(openOrderId, null);
+        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(openOrderId, null, null);
         Test.stopTest();
 
         Assert.areEqual(BULK_LINE_COUNT + 1, detail.products.size(), 'All open lines are returned');
@@ -362,7 +368,7 @@ private class OrderAllocationControllerTest {
         useDistrictAccount();
 
         Test.startTest();
-        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_OPEN), null);
+        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_OPEN), null, null);
         Test.stopTest();
 
         Assert.areEqual(1, detail.yearsRemaining, 'Single-year orders have one year left');
@@ -379,7 +385,7 @@ private class OrderAllocationControllerTest {
         );
 
         Test.startTest();
-        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_OPEN), null);
+        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_OPEN), null, null);
         Test.stopTest();
 
         Assert.areEqual(2, detail.yearsRemaining, 'Years left include the current year');
@@ -414,7 +420,7 @@ private class OrderAllocationControllerTest {
         useDistrictAccount();
 
         Test.startTest();
-        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_OPEN), null);
+        OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId(PQ_OPEN), null, null);
         Test.stopTest();
 
         Assert.areEqual(1, detail.shippingAddresses.size(), 'The account\'s active address');
@@ -464,7 +470,7 @@ private class OrderAllocationControllerTest {
         update new Blanket_Sales_Orders__c(Id = orderId(PQ_PROCESSING), Status__c = 'Fully Shipped');
 
         Test.startTest();
-        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null);
+        List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null, null);
         Test.stopTest();
 
         findOrder(orders, PQ_PROCESSING);
@@ -481,6 +487,23 @@ private class OrderAllocationControllerTest {
         );
         insert testUser;
         return testUser;
+    }
+
+    @IsTest
+    static void shouldReturnConfiguredUrlOrNull_WhenGettingShippingAddressesUrl() {
+        CALM_Automation_Defaults__mdt defaults = CALM_Automation_Defaults__mdt.getInstance('Automation_Default');
+
+        Test.startTest();
+        String url = OrderAllocationController.getShippingAddressesUrl();
+        Test.stopTest();
+
+        Assert.areEqual(String.isBlank(defaults?.Portal_Shipping_Addresses_URL__c) ? null : defaults.Portal_Shipping_Addresses_URL__c.trim(),
+            url, 'The configured URL, or null to fall back to the site page');
+    }
+
+    /** Runs as the 'Affiliated' contact: own account Other District, affiliated to District. */
+    private static void useAffiliatedContact() {
+        ShippingAddressDataService.testContact = [SELECT Id, AccountId, Account.Name FROM Contact WHERE LastName = 'Affiliated'];
     }
 
     private static void useDistrictAccount() {

@@ -70,7 +70,7 @@ private class OrderAllocationSaveServiceTest {
         OrderAllocationSaveService.SiteInput input = siteInput(siteId(), addressId(COMPLETE_ADDRESS));
 
         Test.startTest();
-        OrderAllocationSaveService.SiteResult result = OrderAllocationController.saveSite(orderId(PQ_OPEN), input, null, null);
+        OrderAllocationSaveService.SiteResult result = OrderAllocationController.saveSite(orderId(PQ_OPEN), input, null, null, null);
         Test.stopTest();
 
         Order_Allocation__c site = [SELECT Status__c, Confirmed_Date__c, Shipping_Address__c, Hours_of_Operation__c
@@ -88,7 +88,7 @@ private class OrderAllocationSaveServiceTest {
         OrderAllocationSaveService.SiteInput input = siteInput(siteId(), addressId(INCOMPLETE_ADDRESS));
 
         Test.startTest();
-        OrderAllocationSaveService.SiteResult result = OrderAllocationController.saveSite(orderId(PQ_OPEN), input, null, null);
+        OrderAllocationSaveService.SiteResult result = OrderAllocationController.saveSite(orderId(PQ_OPEN), input, null, null, null);
         Test.stopTest();
 
         Assert.isFalse(result.missingAddressDetails.isEmpty(), 'Missing delivery details are listed');
@@ -106,7 +106,7 @@ private class OrderAllocationSaveServiceTest {
         };
 
         Test.startTest();
-        OrderAllocationSaveService.SiteResult result = OrderAllocationController.saveSite(orderId(PQ_OPEN), input, quantities, null);
+        OrderAllocationSaveService.SiteResult result = OrderAllocationController.saveSite(orderId(PQ_OPEN), input, quantities, null, null);
         Test.stopTest();
 
         Order_Allocation__c site = [SELECT Status__c, Order_Allocation_Number__c,
@@ -143,7 +143,7 @@ private class OrderAllocationSaveServiceTest {
         });
 
         Test.startTest();
-        OrderAllocationController.OrderDetail detail = OrderAllocationController.saveDraft(draft, null);
+        OrderAllocationController.OrderDetail detail = OrderAllocationController.saveDraft(draft, null, null);
         Test.stopTest();
 
         List<Order_Allocation_Product__c> lines = [SELECT Quantity__c, Blanket_Sales_Order_Product__c FROM Order_Allocation_Product__c];
@@ -178,7 +178,7 @@ private class OrderAllocationSaveServiceTest {
         draft.quantities.add(quantity(notStartedLineId(), 'oa_new_1', 30));
 
         Test.startTest();
-        OrderAllocationController.OrderDetail detail = OrderAllocationController.saveDraft(draft, null);
+        OrderAllocationController.OrderDetail detail = OrderAllocationController.saveDraft(draft, null, null);
         Test.stopTest();
 
         Order_Allocation_Request__c request = [SELECT Status__c FROM Order_Allocation_Request__c WHERE Blanket_Sales_Order__c = :orderId(PQ_NOT_STARTED)];
@@ -194,7 +194,7 @@ private class OrderAllocationSaveServiceTest {
         draft.removedSiteIds = new List<Id>{ siteId() };
 
         Test.startTest();
-        OrderAllocationController.saveDraft(draft, null);
+        OrderAllocationController.saveDraft(draft, null, null);
         Test.stopTest();
 
         Assert.areEqual('Cancelled', [SELECT Status__c FROM Order_Allocation__c WHERE Id = :siteId()].Status__c, 'Removed site is cancelled');
@@ -225,7 +225,7 @@ private class OrderAllocationSaveServiceTest {
         });
 
         Test.startTest();
-        OrderAllocationController.SubmitResult result = OrderAllocationController.submitOrder(draft, null);
+        OrderAllocationController.SubmitResult result = OrderAllocationController.submitOrder(draft, null, null);
         Test.stopTest();
 
         Order_Allocation__c site = [SELECT Status__c, Lock_Allocation__c, Submitted_on_Behalf_of_Customer_By__c FROM Order_Allocation__c WHERE Id = :siteId()];
@@ -243,7 +243,7 @@ private class OrderAllocationSaveServiceTest {
         OrderAllocationSaveService.DraftInput draft = draft(PQ_OPEN, new List<OrderAllocationSaveService.QuantityInput>());
 
         Test.startTest();
-        OrderAllocationController.SubmitResult result = OrderAllocationController.submitOrder(draft, null);
+        OrderAllocationController.SubmitResult result = OrderAllocationController.submitOrder(draft, null, null);
         Test.stopTest();
 
         Assert.isFalse(result.submitted, 'Unconfirmed sites block submit');
@@ -260,7 +260,7 @@ private class OrderAllocationSaveServiceTest {
         });
 
         Test.startTest();
-        OrderAllocationController.SubmitResult result = OrderAllocationController.submitOrder(draft, null);
+        OrderAllocationController.SubmitResult result = OrderAllocationController.submitOrder(draft, null, null);
         Test.stopTest();
 
         Assert.isFalse(result.submitted, 'Over-allocation blocks submit');
@@ -278,7 +278,7 @@ private class OrderAllocationSaveServiceTest {
 
         Test.startTest();
         OrderAllocationController.SubmitResult result = OrderAllocationController.submitOrder(
-            draft(PQ_OPEN, new List<OrderAllocationSaveService.QuantityInput>()), null);
+            draft(PQ_OPEN, new List<OrderAllocationSaveService.QuantityInput>()), null, null);
         Test.stopTest();
 
         Assert.isFalse(result.submitted, 'Only Materials Contacts can submit');
@@ -286,59 +286,19 @@ private class OrderAllocationSaveServiceTest {
     }
 
     @IsTest
-    static void shouldBlockSubmitButKeepDraft_WhenOrderOnAffiliatedAccount() {
+    static void shouldSubmit_WhenOrderOnAffiliatedAccount() {
         Id districtId = [SELECT Id FROM Account WHERE Name = :DISTRICT].Id;
+        // Own account is another district; District is picked as an affiliated organization
         OrderAllocationDataService.accountIdOverride = insertOtherAccount();
-        OrderAllocationDataService.affiliatedAccountIdsOverride = new Set<Id>{ districtId };
         confirmSite();
         OrderAllocationSaveService.actingContactIdOverride = [SELECT Id FROM Contact WHERE LastName = 'Materials'].Id;
 
         Test.startTest();
         OrderAllocationController.SubmitResult result = OrderAllocationController.submitOrder(
-            draft(PQ_OPEN, new List<OrderAllocationSaveService.QuantityInput>()), null);
+            draft(PQ_OPEN, new List<OrderAllocationSaveService.QuantityInput>{ quantity(lineId(BIG_LINE_QUANTITY), siteId(), 40) }), districtId, null);
         Test.stopTest();
 
-        Assert.isFalse(result.submitted, 'Affiliated orders can\'t be submitted by this user');
-        Assert.isTrue(result.problems.contains(OrderAllocationSaveService.AFFILIATED_SUBMIT_MESSAGE), 'The rule is explained');
-        Assert.areEqual('Saved', [SELECT Allocation_Status__c FROM Blanket_Sales_Orders__c WHERE Id = :orderId(PQ_OPEN)].Allocation_Status__c,
-            'The draft is still saved');
-    }
-
-    @IsTest
-    static void shouldSubmit_WhenMaterialsContactOnParentAccount() {
-        Id districtId = [SELECT Id FROM Account WHERE Name = :DISTRICT].Id;
-        Account parent = new Account(Name = 'Parent Save District');
-        insert parent;
-        update new Account(Id = districtId, ParentId = parent.Id);
-        OrderAllocationDataService.accountIdOverride = parent.Id;
-        confirmSite();
-        OrderAllocationSaveService.actingContactIdOverride = [SELECT Id FROM Contact WHERE LastName = 'Materials'].Id;
-
-        Test.startTest();
-        OrderAllocationController.SubmitResult result = OrderAllocationController.submitOrder(
-            draft(PQ_OPEN, new List<OrderAllocationSaveService.QuantityInput>{ quantity(lineId(BIG_LINE_QUANTITY), siteId(), 40) }), null);
-        Test.stopTest();
-
-        Assert.isTrue(result.submitted, 'Materials Contacts can submit orders below their account: ' + result.problems);
-    }
-
-    @IsTest
-    static void shouldBlockSubmit_WhenNotMaterialsContactOnParentAccount() {
-        Id districtId = [SELECT Id FROM Account WHERE Name = :DISTRICT].Id;
-        Account parent = new Account(Name = 'Parent Save District');
-        insert parent;
-        update new Account(Id = districtId, ParentId = parent.Id);
-        OrderAllocationDataService.accountIdOverride = parent.Id;
-        confirmSite();
-        OrderAllocationSaveService.actingContactIdOverride = [SELECT Id FROM Contact WHERE LastName = 'Teacher'].Id;
-
-        Test.startTest();
-        OrderAllocationController.SubmitResult result = OrderAllocationController.submitOrder(
-            draft(PQ_OPEN, new List<OrderAllocationSaveService.QuantityInput>()), null);
-        Test.stopTest();
-
-        Assert.isFalse(result.submitted, 'Hierarchy orders still need a Materials Contact');
-        Assert.isTrue(String.join(result.problems, ' ').contains('Materials Contact'), 'The rule is explained');
+        Assert.isTrue(result.submitted, 'Any organization the user can pick can be submitted: ' + result.problems);
     }
 
     @IsTest
@@ -362,7 +322,7 @@ private class OrderAllocationSaveServiceTest {
 
         Test.startTest();
         OrderAllocationController.SubmitResult result = OrderAllocationController.submitOrder(
-            draft(PQ_OPEN, new List<OrderAllocationSaveService.QuantityInput>{ quantity(lineId(BIG_LINE_QUANTITY), siteId(), 40) }), null);
+            draft(PQ_OPEN, new List<OrderAllocationSaveService.QuantityInput>{ quantity(lineId(BIG_LINE_QUANTITY), siteId(), 40) }), null, null);
         Test.stopTest();
 
         Assert.isTrue(result.submitted, 'Materials Contacts can submit: ' + result.problems);
@@ -458,7 +418,7 @@ private class OrderAllocationSaveServiceTest {
 
     private static String saveSiteError(OrderAllocationSaveService.SiteInput input) {
         try {
-            OrderAllocationController.saveSite(orderId(PQ_OPEN), input, null, null);
+            OrderAllocationController.saveSite(orderId(PQ_OPEN), input, null, null, null);
             Assert.fail('Expected AuraHandledException');
         } catch (AuraHandledException e) {
             return e.getMessage();
@@ -468,7 +428,7 @@ private class OrderAllocationSaveServiceTest {
 
     private static String saveDraftError(OrderAllocationSaveService.DraftInput draft) {
         try {
-            OrderAllocationController.saveDraft(draft, null);
+            OrderAllocationController.saveDraft(draft, null, null);
             Assert.fail('Expected AuraHandledException');
         } catch (AuraHandledException e) {
             return e.getMessage();

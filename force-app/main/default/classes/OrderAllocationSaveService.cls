@@ -22,7 +22,6 @@ public without sharing class OrderAllocationSaveService {
     private static final String BSO_SUBMITTED = 'Submitted';
     private static final String MATERIALS_CONTACT = 'Materials Contact';
     @TestVisible
-    private static final String AFFILIATED_SUBMIT_MESSAGE = 'This order belongs to another school or organization you work with. Your draft is saved; their Materials Contact needs to submit it.';
     private static final String NEW_SITE_PREFIX = 'oa_new_';
 
     /** Lets tests act as a portal contact (tests run as internal users). */
@@ -43,12 +42,13 @@ public without sharing class OrderAllocationSaveService {
      * @param orderId Blanket_Sales_Orders__c Id
      * @param input The site's details
      * @param quantities The grid's quantities (only this site's are used, and only for a new site)
+     * @param accountId Organization chosen in the component, or null for the user's own account
      * @param testUserId Test User ID (sandbox, internal users only), or blank
      * @return The saved site, or the address details that are missing
      * @throws SaveException when the order can't be changed or the input is invalid
      */
-    public static SiteResult saveSite(Id orderId, SiteInput input, List<QuantityInput> quantities, String testUserId) {
-        Context context = loadContext(orderId, testUserId);
+    public static SiteResult saveSite(Id orderId, SiteInput input, List<QuantityInput> quantities, Id accountId, String testUserId) {
+        Context context = loadContext(orderId, accountId, testUserId);
         validateSite(context, input);
         Shipping_Address__c address = OrderAllocationDataService.getAddressDetails(input.addressId);
         SiteResult result = new SiteResult();
@@ -77,23 +77,25 @@ public without sharing class OrderAllocationSaveService {
     /**
      * Saves the grid: creates new sites, writes every quantity, cancels removed sites, and marks the order Saved.
      * @param input The grid
+     * @param accountId Organization chosen in the component, or null for the user's own account
      * @param testUserId Test User ID (sandbox, internal users only), or blank
      * @throws SaveException when the order can't be changed, someone else saved first, or the input is invalid
      */
-    public static void saveDraft(DraftInput input, String testUserId) {
-        Context context = loadContext(input.orderId, testUserId);
+    public static void saveDraft(DraftInput input, Id accountId, String testUserId) {
+        Context context = loadContext(input.orderId, accountId, testUserId);
         persistDraft(context, input);
     }
 
     /**
      * Saves the grid, then submits the request when nothing blocks it. The draft stays saved either way.
      * @param input The grid
+     * @param accountId Organization chosen in the component, or null for the user's own account
      * @param testUserId Test User ID (sandbox, internal users only), or blank
      * @return What blocks the submit; empty when the request was submitted
      * @throws SaveException when the order can't be changed, someone else saved first, or the input is invalid
      */
-    public static List<String> submit(DraftInput input, String testUserId) {
-        Context context = loadContext(input.orderId, testUserId);
+    public static List<String> submit(DraftInput input, Id accountId, String testUserId) {
+        Context context = loadContext(input.orderId, accountId, testUserId);
         List<String> overAllocatedNames = persistDraft(context, input);
         List<Order_Allocation__c> sites = OrderAllocationDataService.getSites(context.request.Id);
         List<String> problems = submitProblems(context, sites, overAllocatedNames);
@@ -103,14 +105,12 @@ public without sharing class OrderAllocationSaveService {
         return problems;
     }
 
-    /** Who is saving, and the order they're saving, checked against their account. */
-    private static Context loadContext(Id orderId, String testUserId) {
+    /** Who is saving, and the order they're saving, checked against the selected organization. */
+    private static Context loadContext(Id orderId, Id selectedAccountId, String testUserId) {
         Context context = new Context();
+        Id scopeAccountId = OrderAllocationDataService.useAccount(selectedAccountId, testUserId);
         context.scopeUserId = OrderAllocationDataService.getScopeUserId(testUserId);
-        context.accountId = OrderAllocationDataService.getAccountId(context.scopeUserId);
-        context.hierarchyAccountIds = OrderAllocationDataService.getHierarchyAccountIds(context.accountId);
-        context.order = OrderAllocationDataService.getOrder(
-            OrderAllocationDataService.getScopeAccountIds(context.scopeUserId, context.hierarchyAccountIds), orderId);
+        context.order = OrderAllocationDataService.getOrder(new Set<Id>{ scopeAccountId }, orderId);
         if (context.order == null) {
             throw new SaveException('This order isn’t available to you. Go back to your orders and try again.');
         }
@@ -279,8 +279,7 @@ public without sharing class OrderAllocationSaveService {
 
     /**
      * The submit flow's blocks: no sites, unconfirmed sites, over-allocation, and not a Materials Contact.
-     * Materials Contacts can submit orders on their account and any account below it. Orders on an affiliated
-     * account outside that hierarchy can be saved but only submitted by that account.
+     * Any organization the user can pick (their own or an affiliation) can be submitted.
      */
     private static List<String> submitProblems(Context context, List<Order_Allocation__c> sites, List<String> overAllocated) {
         List<String> problems = new List<String>();
@@ -299,9 +298,7 @@ public without sharing class OrderAllocationSaveService {
         if (!overAllocated.isEmpty()) {
             problems.add('These products are over-allocated: ' + String.join(overAllocated, ', ') + '.');
         }
-        if (!context.isInternal && !context.hierarchyAccountIds.contains(context.order.Account_Name__c)) {
-            problems.add(AFFILIATED_SUBMIT_MESSAGE);
-        } else if (!context.isInternal && !isMaterialsContact(context.submitterContactId)) {
+        if (!context.isInternal && !isMaterialsContact(context.submitterContactId)) {
             problems.add('Only your organization’s Materials Contact can submit allocations. Your draft is saved; ask them to submit it.');
         }
         return problems;
@@ -348,7 +345,7 @@ public without sharing class OrderAllocationSaveService {
         }
         Set<Id> addressIds = new Map<Id, Shipping_Address__c>(
             OrderAllocationDataService.getShippingAddresses(
-                new Set<Id>{ context.accountId, context.order.Account_Name__c }, context.scopeUserId)).keySet().clone();
+                new Set<Id>{ context.order.Account_Name__c })).keySet().clone();
         Set<Id> contactIds = new Map<Id, Contact>(
             OrderAllocationDataService.getShipToContacts(context.order.Account_Name__c)).keySet().clone();
         addressIds.add(current?.Shipping_Address__c);
@@ -410,8 +407,6 @@ public without sharing class OrderAllocationSaveService {
 
     private class Context {
         Id scopeUserId;
-        Id accountId;
-        Set<Id> hierarchyAccountIds;
         Blanket_Sales_Orders__c order;
         Order_Allocation_Request__c request;
         Boolean isInternal;

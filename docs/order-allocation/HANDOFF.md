@@ -20,7 +20,7 @@ Order = `Blanket_Sales_Orders__c` (BSO) → request = `Order_Allocation_Request_
 | `OrderAllocationDataService` (without sharing, system mode) | Queries, all limited to the user's contact account. |
 | `OrderAllocationSaveService` (without sharing, system mode) | Site Details save, Save draft and Submit order. Every write is limited to one order on the user's account whose latest request is Open (or has none yet). |
 | `OrderAllocationControllerTest`, `OrderAllocationSaveServiceTest` | 38 tests, passing. Coverage: controller 92%, data service 100%, save service 98%. |
-| `OrderAlloc_Manager_Execute` | Permission set for the controller. Assigned to Courtney only. |
+| CALM - Customer Community Plus Login profile | Grants OrderAllocationController and ShipmentStatusController (no permission set; the old OrderAlloc_Manager_Execute was removed). |
 
 ### Rules (decided with the user)
 

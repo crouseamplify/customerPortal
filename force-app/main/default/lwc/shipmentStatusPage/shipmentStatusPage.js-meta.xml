@@ -11,8 +11,8 @@
     <targetConfigs>
         <!-- TESTING ONLY: remove before leaving the dev sandbox -->
         <targetConfig targets="lightningCommunity__Default">
-            <property name="testToken" type="String" label="Test token (testing only)" default="0426179559435853110605"
-                description="Used when the page URL has no token, e.g. in Experience Builder. Default: PQ 261106-585559 (custportal test data)."/>
+            <property name="testToken" type="String" label="Test token (testing only)"
+                description="Used when the page URL has no token, e.g. in Experience Builder."/>
         </targetConfig>
     </targetConfigs>
 </LightningComponentBundle>

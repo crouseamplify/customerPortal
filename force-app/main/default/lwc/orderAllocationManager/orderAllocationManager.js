@@ -1,13 +1,19 @@
-import { LightningElement, api, track } from 'lwc';
-import { ShowToastEvent } from 'lightning/platformShowToastEvent';
+import { LightningElement, api, track, wire } from 'lwc';
+import { loadStyle } from 'lightning/platformResourceLoader';
+import PORTAL_FONTS from '@salesforce/resourceUrl/PortalLightningOutFonts';
 // Same US phone check as the PD Scheduling contact fields: strips letters while typing, then checks the format.
 import { PHONE_PATTERN, PHONE_PATTERN_MESSAGE, cleanPhoneInput } from 'c/pdSchedulingUtils';
+import getAccountOptions from '@salesforce/apex/OrderAllocationController.getAccountOptions';
 import getOrders from '@salesforce/apex/OrderAllocationController.getOrders';
+import getShippingAddressesUrl from '@salesforce/apex/OrderAllocationController.getShippingAddressesUrl';
 import getOrderDetail from '@salesforce/apex/OrderAllocationController.getOrderDetail';
 import saveSite from '@salesforce/apex/OrderAllocationController.saveSite';
 import saveDraft from '@salesforce/apex/OrderAllocationController.saveDraft';
 import submitOrder from '@salesforce/apex/OrderAllocationController.submitOrder';
 import basePath from '@salesforce/community/basePath';
+
+// Lightning Out 2.0 runs the component in a frame whose URL is .../lightningout/container?componentName=...
+const IS_LIGHTNING_OUT = /lightningout/i.test(window.location.href);
 
 const LOAD_ERROR = 'We couldn’t load your orders. Refresh the page or contact Support.';
 const DETAIL_ERROR = 'We couldn’t load this order. Go back to your orders and try again.';
@@ -161,11 +167,19 @@ export default class OrderAllocationManager extends LightningElement {
     /**
      * TESTING ONLY (remove before leaving the dev sandbox): load this user's orders instead of the signed-in
      * user's. Apex honors it only in a sandbox and only for internal users, e.g. an admin in Experience Builder.
-     * Defaults to test user Courtney Ortega.
      */
-    @api testUserId = '005AK000008yTAeYAM';
+    @api testUserId;
 
     currentView = 'list';
+    /** Organizations the user can pick (contact account first, then affiliations), as on Shipping Addresses. */
+    accountOptions = [];
+    accountId;
+    /** Token of the order whose shipment status is open (Track Shipment shows it inside this component). */
+    shipmentToken;
+    shipmentOrderLabel;
+    configuredShippingAddressesUrl;
+    pageResizeObserver;
+    lastReportedHeight = 0;
     @track selectedBso = null;
 
     // --- BSO List ---
@@ -190,8 +204,12 @@ export default class OrderAllocationManager extends LightningElement {
     orderSortField = '';
     orderSortDirection = 'asc';
     siteCounter = 4;
+    // Product table paging (c-portal-pager)
     currentPage = 1;
-    pageSize = 25;
+    pageSize = 10;
+    // Manage Orders paging (c-portal-pager)
+    orderPageNumber = 1;
+    orderPageSize = 10;
 
     // --- Drawer ---
     @track drawerOpen = false;
@@ -238,7 +256,12 @@ export default class OrderAllocationManager extends LightningElement {
     // ============================================================
 
     connectedCallback() {
-        this.loadOrders();
+        if (IS_LIGHTNING_OUT) {
+            // Portal fonts and a white page; the site's theme hooks don't exist under Lightning Out.
+            // Not loaded on the portal site, where this stylesheet would override the site theme.
+            loadStyle(this, `${PORTAL_FONTS}/portalFonts.css`).catch(() => {});
+        }
+        this.loadAccounts();
     }
 
     renderedCallback() {
@@ -248,9 +271,34 @@ export default class OrderAllocationManager extends LightningElement {
         }
         this.watchVisibleTableWidth();
         this.focusOpenedSheet();
+        this.watchPageHeight();
+    }
+
+    /**
+     * Lightning Out 2.0 doesn't auto-size its frame, so report the content height to the host page,
+     * which sets the element's height on 'contentresize'.
+     */
+    watchPageHeight() {
+        if (!IS_LIGHTNING_OUT || this.pageResizeObserver) {
+            return;
+        }
+        const root = this.template.querySelector('.root');
+        if (!root) {
+            return;
+        }
+        this.pageResizeObserver = new ResizeObserver(() => {
+            const height = Math.ceil(root.getBoundingClientRect().height);
+            if (height === this.lastReportedHeight) {
+                return;
+            }
+            this.lastReportedHeight = height;
+            this.dispatchEvent(new CustomEvent('contentresize', { detail: { height }, bubbles: true, composed: true }));
+        });
+        this.pageResizeObserver.observe(root);
     }
 
     disconnectedCallback() {
+        this.pageResizeObserver?.disconnect();
         this.tableResizeObserver?.disconnect();
         this.tableResizeObserver = null;
         this.observedTableContainer = null;
@@ -317,12 +365,59 @@ export default class OrderAllocationManager extends LightningElement {
     // Initialization
     // ============================================================
 
-    /** Loads the user's orders for the list. */
+    /** Loads the organizations the user can work in and opens the default one (their own account). */
+    async loadAccounts() {
+        this.isLoading = true;
+        this.loadError = '';
+        try {
+            this.accountOptions = await getAccountOptions({ testUserId: this.testUserId });
+            this.accountId = (this.accountOptions.find((option) => option.isDefault) ?? this.accountOptions[0])?.id;
+        } catch (error) {
+            this.loadError = error?.body?.message || LOAD_ERROR;
+        }
+        if (this.accountId) {
+            this.loadOrders();
+        } else {
+            this.isLoading = false;
+        }
+    }
+
+    @wire(getShippingAddressesUrl)
+    wiredShippingAddressesUrl({ data }) {
+        this.configuredShippingAddressesUrl = data;
+    }
+
+    /** Organization choices for the combobox (more than one account). */
+    get accountChoices() {
+        return this.accountOptions.map((option) => ({ label: option.name, value: option.id }));
+    }
+
+    get hasAccountChoice() {
+        return this.accountOptions.length > 1;
+    }
+
+    get singleAccountName() {
+        return this.accountOptions.length === 1 ? this.accountOptions[0].name : undefined;
+    }
+
+    get hasNoAccounts() {
+        return !this.isLoading && !this.loadError && this.accountOptions.length === 0;
+    }
+
+    handleAccountChange(event) {
+        this.accountId = event.detail.value;
+        this.accountFilter = '';
+        this.orderPageNumber = 1;
+        this.statusMessage = null;
+        this.loadOrders();
+    }
+
+    /** Loads the selected organization's orders for the list. */
     async loadOrders() {
         this.isLoading = true;
         this.loadError = '';
         try {
-            this.orders = (await getOrders({ testUserId: this.testUserId })).map((order) => ({
+            this.orders = (await getOrders({ accountId: this.accountId, testUserId: this.testUserId })).map((order) => ({
                 ...order,
                 customerQuote: order.customerQuote || '',
                 poNumber: order.poNumber || NOT_SET,
@@ -338,10 +433,8 @@ export default class OrderAllocationManager extends LightningElement {
                 manageLabel: `${order.lockReason ? 'View' : 'Manage'} order ${order.pqNumber}`,
                 rowClass: order.lockReason ? 'order-row order-row_locked' : 'order-row',
                 lockKey: `${order.id}-lock`,
-                // Shipped orders link to the Shipment Status Page (same link as the order emails and flows)
-                trackUrl: order.shipmentToken
-                    ? `${basePath || ''}/shipment-status?token=${encodeURIComponent(order.shipmentToken)}`
-                    : null,
+                // Shipped orders open their shipment status inside this component (Track Shipment)
+                trackToken: order.shipmentToken || null,
                 trackLabel: `Track shipment for order ${order.pqNumber}`,
             }));
         } catch (error) {
@@ -447,6 +540,22 @@ export default class OrderAllocationManager extends LightningElement {
 
     get isListView()  { return this.currentView === 'list'; }
     get isTableView() { return this.currentView === 'table'; }
+    get isShipmentView() { return this.currentView === 'shipment'; }
+
+    /** Track Shipment: shows the order's shipment status in place of the list (no new tab or page). */
+    handleTrackShipment(event) {
+        const { token, pq } = event.currentTarget.dataset;
+        this.shipmentToken = token;
+        this.shipmentOrderLabel = pq;
+        this.currentView = 'shipment';
+        this.scrollToTop();
+    }
+
+    handleBackToOrders() {
+        this.shipmentToken = null;
+        this.currentView = 'list';
+        this.scrollToTop();
+    }
 
 
     // ============================================================
@@ -454,7 +563,7 @@ export default class OrderAllocationManager extends LightningElement {
     // ============================================================
 
     get hasOrders()   { return !this.isLoading && this.orders.length > 0; }
-    get hasNoOrders() { return !this.loadError && this.orders.length === 0; }
+    get hasNoOrders() { return !this.loadError && Boolean(this.accountId) && this.orders.length === 0; }
 
     /** Account picklist: "All accounts" plus each account that has orders, by name. */
     get accountFilterOptions() {
@@ -579,6 +688,46 @@ export default class OrderAllocationManager extends LightningElement {
         });
     }
 
+    /**
+     * Rows of the Manage Orders list as the pager counts them: each order of an expanded group, or the
+     * header alone for a collapsed group.
+     */
+    get orderListItems() {
+        const items = [];
+        this.bsoGroupsView.forEach((group) => {
+            if (group.expanded && group.orders.length) {
+                group.orders.forEach((order) => items.push({ group, order }));
+            } else {
+                items.push({ group });
+            }
+        });
+        return items;
+    }
+
+    get orderListItemCount() {
+        return this.orderListItems.length;
+    }
+
+    /**
+     * The groups on the current page, holding only that page's orders. A group can split across pages;
+     * its header repeats at the top of each page it continues on.
+     */
+    get pagedGroupsView() {
+        const items = this.orderListItems;
+        const pageCount = Math.max(1, Math.ceil(items.length / this.orderPageSize));
+        const start = (Math.min(this.orderPageNumber, pageCount) - 1) * this.orderPageSize;
+        const pageGroups = [];
+        items.slice(start, start + this.orderPageSize).forEach(({ group, order }) => {
+            let pageGroup = pageGroups[pageGroups.length - 1];
+            if (!pageGroup || pageGroup.key !== group.key) {
+                pageGroup = { ...group, orders: [] };
+                pageGroups.push(pageGroup);
+            }
+            if (order) pageGroup.orders.push(order);
+        });
+        return pageGroups;
+    }
+
     /** "7 orders", or "3 of 7 orders" while a search or filter narrows the list. */
     get orderCountLabel() {
         const total = this.orders.length;
@@ -678,28 +827,7 @@ export default class OrderAllocationManager extends LightningElement {
         return this.productsWithCalcs.slice(start, start + this.pageSize);
     }
 
-    get totalPages() {
-        return Math.max(1, Math.ceil(this.filteredProducts.length / this.pageSize));
-    }
-
-    get pageStart() { return (this.currentPage - 1) * this.pageSize + 1; }
-    get pageEnd()   { return Math.min(this.currentPage * this.pageSize, this.filteredProducts.length); }
-
-    get isFirstPage()    { return this.currentPage === 1; }
-    get isLastPage()     { return this.currentPage >= this.totalPages; }
-
-    get isPageSize1()    { return this.pageSize === 1; }
-    get isPageSize5()    { return this.pageSize === 5; }
-    get isPageSize10()   { return this.pageSize === 10; }
-    get isPageSize25()   { return this.pageSize === 25; }
-    get isPageSize50()   { return this.pageSize === 50; }
-    get isPageSize75()   { return this.pageSize === 75; }
-    get isPageSize100()  { return this.pageSize === 100; }
-
-    get pageLabel()   { return `Page ${this.currentPage} of ${this.totalPages}`; }
-
     get filteredProductCount() { return this.filteredProducts.length; }
-    get totalProductCount()    { return this.products.length; }
 
     get productProgramSelectOptions() {
         return markSelected(this.programFilterOptions, this.programFilter);
@@ -779,7 +907,7 @@ export default class OrderAllocationManager extends LightningElement {
         this.isLoading = true;
         this.loadError = '';
         try {
-            const detail = await getOrderDetail({ orderId: bsoId, testUserId: this.testUserId });
+            const detail = await getOrderDetail({ orderId: bsoId, accountId: this.accountId, testUserId: this.testUserId });
             this.selectedBso = {
                 ...this.orders.find((order) => order.id === bsoId),
                 customerQuote: detail.order.customerQuote || '',
@@ -824,6 +952,12 @@ export default class OrderAllocationManager extends LightningElement {
 
     handleGroupBy(event) {
         this.orderGroupBy = event.currentTarget.dataset.group;
+        this.orderPageNumber = 1;
+    }
+
+    handleOrderPageChange(event) {
+        this.orderPageNumber = event.detail.pageNumber;
+        this.orderPageSize = event.detail.pageSize;
     }
 
 
@@ -845,22 +979,27 @@ export default class OrderAllocationManager extends LightningElement {
             this.orderSortField = field;
             this.orderSortDirection = 'asc';
         }
+        this.orderPageNumber = 1;
     }
 
     handleOrderSearch(event) {
         this.orderSearchTerm = event.target.value;
+        this.orderPageNumber = 1;
     }
 
     handleOrderProgramFilter(event) {
         this.orderProgramFilter = event.target.value;
+        this.orderPageNumber = 1;
     }
 
     handleOrderStatusFilter(event) {
         this.orderStatusFilter = event.target.value;
+        this.orderPageNumber = 1;
     }
 
     handleAccountFilter(event) {
         this.accountFilter = event.target.value;
+        this.orderPageNumber = 1;
     }
 
     handleProgramFilter(event) {
@@ -890,17 +1029,9 @@ export default class OrderAllocationManager extends LightningElement {
         this.currentPage = 1;
     }
 
-    handlePrevPage() {
-        if (!this.isFirstPage) this.currentPage -= 1;
-    }
-
-    handleNextPage() {
-        if (!this.isLastPage) this.currentPage += 1;
-    }
-
-    handlePageSizeChange(event) {
-        this.pageSize = parseInt(event.target.value, 10);
-        this.currentPage = 1;
+    handleProductPageChange(event) {
+        this.currentPage = event.detail.pageNumber;
+        this.pageSize = event.detail.pageSize;
     }
 
     handleAddSite() {
@@ -963,22 +1094,6 @@ export default class OrderAllocationManager extends LightningElement {
         const { productId, siteId } = event.target.dataset;
         const value = Math.max(0, parseFloat(event.target.value) || 0);
         this.quantities = { ...this.quantities, [`${productId}-${siteId}`]: value };
-    }
-
-    handleInputBlur(event) {
-        const { productId, siteId } = event.target.dataset;
-        const value      = Math.max(0, parseFloat(event.target.value) || 0);
-        const maxAllowed = this.getMaxForSite(productId, siteId);
-
-        if (value > maxAllowed) {
-            const overage = value - maxAllowed;
-            this.dispatchEvent(new ShowToastEvent({
-                title:   'Product Over-Allocated',
-                message: `This site exceeds available quantity by ${overage} unit(s). Reduce quantities on this or another site before submitting.`,
-                variant: 'warning',
-                mode:    'dismissable',
-            }));
-        }
     }
 
     handleIncrement(event) {
@@ -1170,6 +1285,7 @@ export default class OrderAllocationManager extends LightningElement {
                     floorNumber: site.floorNumber ?? null,
                 },
                 quantities: this.quantityInputs(),
+                accountId: this.accountId,
                 testUserId: this.testUserId,
             });
             if (result.missingAddressDetails.length) {
@@ -1213,7 +1329,7 @@ export default class OrderAllocationManager extends LightningElement {
         this.isSaving = true;
         this.statusMessage = null;
         try {
-            const detail = await saveDraft({ draft: this.buildDraft(), testUserId: this.testUserId });
+            const detail = await saveDraft({ draft: this.buildDraft(), accountId: this.accountId, testUserId: this.testUserId });
             this.applySavedDetail(detail);
             this.statusMessage = { text: 'Your draft is saved.', tone: 'success' };
         } catch (error) {
@@ -1277,7 +1393,7 @@ export default class OrderAllocationManager extends LightningElement {
         this.isSaving = true;
         this.submitProblems = [];
         try {
-            const result = await submitOrder({ draft: this.buildDraft(), testUserId: this.testUserId });
+            const result = await submitOrder({ draft: this.buildDraft(), accountId: this.accountId, testUserId: this.testUserId });
             this.applySavedDetail(result.detail);
             if (!result.submitted) {
                 this.submitProblems = result.problems;
@@ -1309,8 +1425,9 @@ export default class OrderAllocationManager extends LightningElement {
         return this.missingAddressDetails.join(', ');
     }
 
+    /** From the Automation_Default record (Portal_Shipping_Addresses_URL__c); else the Experience site's page. */
     get shippingAddressesUrl() {
-        return `${basePath || ''}/shipping-address`;
+        return this.configuredShippingAddressesUrl || `${basePath || ''}/shipping-address`;
     }
 
     get hasSubmitProblems() {

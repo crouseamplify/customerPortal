@@ -4,7 +4,7 @@
         <apexClass>ShipmentStatusController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
-    <description>Runs the Shipment Status Page (c/shipmentStatusPage) Apex controller. Assign to the portal site guest user and to portal users who open shipment status links.</description>
+    <description>Runs the Shipment Status Page (c/shipmentStatusPage) Apex controller. Assign to the portal site guest user, who opens shipment status links from emails and flows. CALM portal users get the class through their profile.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>Shipment Status - Page (Execute)</label>
 </PermissionSet>

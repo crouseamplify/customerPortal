@@ -24,20 +24,51 @@ public with sharing class OrderAllocationController {
     };
 
     /**
-     * The user's orders for the Manage Orders list.
+     * Organizations the user can pick: their contact's account (the default) and every account they have an
+     * Affiliations__c record for. Same list as Shipping Addresses.
      * @param testUserId Test User ID from the component properties (sandbox, internal users only), or blank
-     * @return Orders, most recent end date first; empty when the user has none
+     * @return Organizations, default first; empty for users without a contact
      * @throws AuraHandledException with a user-friendly message when loading fails
      * @example
-     * List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null);
+     * List<ShippingAddressController.AccountOption> options = OrderAllocationController.getAccountOptions(null);
      */
     @AuraEnabled
-    public static List<OrderSummary> getOrders(String testUserId) {
+    public static List<ShippingAddressController.AccountOption> getAccountOptions(String testUserId) {
+        try {
+            ShippingAddressDataService.useTestUser(testUserId);
+            return ShippingAddressDataService.getAccountOptions();
+        } catch (Exception e) {
+            throw newAuraException(LOAD_ORDERS_ERROR, e);
+        }
+    }
+
+    /**
+     * Where the "Shipping Addresses" link in the Site Details panel goes, from the Automation_Default record's
+     * Portal_Shipping_Addresses_URL__c (set per org, no code change needed).
+     * @return The URL, or null to use the Experience site's /shipping-address page
+     * @example
+     * String url = OrderAllocationController.getShippingAddressesUrl();
+     */
+    @AuraEnabled(cacheable=true)
+    public static String getShippingAddressesUrl() {
+        CALM_Automation_Defaults__mdt defaults = CALM_Automation_Defaults__mdt.getInstance('Automation_Default');
+        return String.isBlank(defaults?.Portal_Shipping_Addresses_URL__c) ? null : defaults.Portal_Shipping_Addresses_URL__c.trim();
+    }
+
+    /**
+     * The selected organization's orders for the Manage Orders list.
+     * @param accountId Organization chosen in the component, or null for the user's own account
+     * @param testUserId Test User ID from the component properties (sandbox, internal users only), or blank
+     * @return Orders, most recent end date first; empty when the organization has none
+     * @throws AuraHandledException with a user-friendly message when loading fails
+     * @example
+     * List<OrderAllocationController.OrderSummary> orders = OrderAllocationController.getOrders(null, null);
+     */
+    @AuraEnabled
+    public static List<OrderSummary> getOrders(Id accountId, String testUserId) {
         try {
             List<OrderSummary> orders = new List<OrderSummary>();
-            Id userId = OrderAllocationDataService.getScopeUserId(testUserId);
-            Set<Id> accountIds = OrderAllocationDataService.getScopeAccountIds(
-                userId, OrderAllocationDataService.getHierarchyAccountIds(OrderAllocationDataService.getAccountId(userId)));
+            Set<Id> accountIds = new Set<Id>{ OrderAllocationDataService.useAccount(accountId, testUserId) };
             for (Blanket_Sales_Orders__c order : OrderAllocationDataService.getOrders(accountIds)) {
                 orders.add(new OrderSummary(order));
             }
@@ -50,16 +81,17 @@ public with sharing class OrderAllocationController {
     /**
      * One order's allocation grid.
      * @param orderId Blanket_Sales_Orders__c Id from getOrders
+     * @param accountId Organization chosen in the component (from getAccountOptions), or null for the user's own account
      * @param testUserId Test User ID from the component properties (sandbox, internal users only), or blank
      * @return The order, its products and the latest request's sites and quantities
      * @throws AuraHandledException when the order isn't on the user's list or loading fails
      * @example
-     * OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId, null);
+     * OrderAllocationController.OrderDetail detail = OrderAllocationController.getOrderDetail(orderId, null, null);
      */
     @AuraEnabled
-    public static OrderDetail getOrderDetail(Id orderId, String testUserId) {
+    public static OrderDetail getOrderDetail(Id orderId, Id accountId, String testUserId) {
         try {
-            return buildDetail(orderId, testUserId);
+            return buildDetail(orderId, accountId, testUserId);
         } catch (Exception e) {
             throw newAuraException(LOAD_ORDER_ERROR, e);
         }
@@ -71,17 +103,18 @@ public with sharing class OrderAllocationController {
      * @param orderId Blanket_Sales_Orders__c Id
      * @param site The site's details (a new site has a temporary id)
      * @param quantities The grid's quantities (used only for a new site)
+     * @param accountId Organization chosen in the component (from getAccountOptions), or null for the user's own account
      * @param testUserId Test User ID from the component properties (sandbox, internal users only), or blank
      * @return The saved site's Id and status, or the address details that are missing
      * @throws AuraHandledException with a user-friendly message when saving fails
      * @example
-     * OrderAllocationSaveService.SiteResult result = OrderAllocationController.saveSite(orderId, site, quantities, null);
+     * OrderAllocationSaveService.SiteResult result = OrderAllocationController.saveSite(orderId, site, quantities, null, null);
      */
     @AuraEnabled
     public static OrderAllocationSaveService.SiteResult saveSite(Id orderId, OrderAllocationSaveService.SiteInput site,
-            List<OrderAllocationSaveService.QuantityInput> quantities, String testUserId) {
+            List<OrderAllocationSaveService.QuantityInput> quantities, Id accountId, String testUserId) {
         try {
-            return OrderAllocationSaveService.saveSite(orderId, site, quantities, testUserId);
+            return OrderAllocationSaveService.saveSite(orderId, site, quantities, accountId, testUserId);
         } catch (OrderAllocationSaveService.SaveException e) {
             throw newAuraException(e.getMessage(), e);
         } catch (Exception e) {
@@ -92,17 +125,18 @@ public with sharing class OrderAllocationController {
     /**
      * Save draft: creates new sites, saves every quantity and cancels removed sites.
      * @param draft The grid
+     * @param accountId Organization chosen in the component (from getAccountOptions), or null for the user's own account
      * @param testUserId Test User ID from the component properties (sandbox, internal users only), or blank
      * @return The order reloaded after saving
      * @throws AuraHandledException with a user-friendly message when saving fails or someone else saved first
      * @example
-     * OrderAllocationController.OrderDetail detail = OrderAllocationController.saveDraft(draft, null);
+     * OrderAllocationController.OrderDetail detail = OrderAllocationController.saveDraft(draft, null, null);
      */
     @AuraEnabled
-    public static OrderDetail saveDraft(OrderAllocationSaveService.DraftInput draft, String testUserId) {
+    public static OrderDetail saveDraft(OrderAllocationSaveService.DraftInput draft, Id accountId, String testUserId) {
         try {
-            OrderAllocationSaveService.saveDraft(draft, testUserId);
-            return buildDetail(draft.orderId, testUserId);
+            OrderAllocationSaveService.saveDraft(draft, accountId, testUserId);
+            return buildDetail(draft.orderId, accountId, testUserId);
         } catch (OrderAllocationSaveService.SaveException e) {
             throw newAuraException(e.getMessage(), e);
         } catch (Exception e) {
@@ -114,19 +148,20 @@ public with sharing class OrderAllocationController {
      * Submit order: saves the grid, then submits it unless something blocks it (unsaved site details,
      * over-allocation, or a user who isn't the Materials Contact). The draft is saved either way.
      * @param draft The grid
+     * @param accountId Organization chosen in the component (from getAccountOptions), or null for the user's own account
      * @param testUserId Test User ID from the component properties (sandbox, internal users only), or blank
      * @return Whether it was submitted, what blocked it, and the reloaded order
      * @throws AuraHandledException with a user-friendly message when saving fails or someone else saved first
      * @example
-     * OrderAllocationController.SubmitResult result = OrderAllocationController.submitOrder(draft, null);
+     * OrderAllocationController.SubmitResult result = OrderAllocationController.submitOrder(draft, null, null);
      */
     @AuraEnabled
-    public static SubmitResult submitOrder(OrderAllocationSaveService.DraftInput draft, String testUserId) {
+    public static SubmitResult submitOrder(OrderAllocationSaveService.DraftInput draft, Id accountId, String testUserId) {
         try {
             SubmitResult result = new SubmitResult();
-            result.problems = OrderAllocationSaveService.submit(draft, testUserId);
+            result.problems = OrderAllocationSaveService.submit(draft, accountId, testUserId);
             result.submitted = result.problems.isEmpty();
-            result.detail = buildDetail(draft.orderId, testUserId);
+            result.detail = buildDetail(draft.orderId, accountId, testUserId);
             return result;
         } catch (OrderAllocationSaveService.SaveException e) {
             throw newAuraException(e.getMessage(), e);
@@ -135,12 +170,10 @@ public with sharing class OrderAllocationController {
         }
     }
 
-    /** One order's grid, scoped to the user's account hierarchy and affiliated accounts. */
-    private static OrderDetail buildDetail(Id orderId, String testUserId) {
-        Id userId = OrderAllocationDataService.getScopeUserId(testUserId);
-        Id accountId = OrderAllocationDataService.getAccountId(userId);
-        Blanket_Sales_Orders__c order = OrderAllocationDataService.getOrder(
-            OrderAllocationDataService.getScopeAccountIds(userId, OrderAllocationDataService.getHierarchyAccountIds(accountId)), orderId);
+    /** One order's grid, scoped to the selected organization. */
+    private static OrderDetail buildDetail(Id orderId, Id selectedAccountId, String testUserId) {
+        Id accountId = OrderAllocationDataService.useAccount(selectedAccountId, testUserId);
+        Blanket_Sales_Orders__c order = OrderAllocationDataService.getOrder(new Set<Id>{ accountId }, orderId);
         if (order == null) {
             throw new OrderAllocationException('Order not in scope: ' + orderId);
         }
@@ -153,7 +186,7 @@ public with sharing class OrderAllocationController {
         for (Blanket_Sales_Order_Product__c product : OrderAllocationDataService.getProducts(orderId)) {
             detail.products.add(new ProductRow(product, savedQuantityByProduct.get(product.Id) ?? 0));
         }
-        addOptions(detail, new Set<Id>{ accountId, order.Account_Name__c }, order.Account_Name__c, userId, sites);
+        addOptions(detail, order.Account_Name__c, sites);
         return detail;
     }
 
@@ -180,12 +213,12 @@ public with sharing class OrderAllocationController {
     }
 
     /**
-     * Address and contact choices, plus each site's current ones when they're outside the lists. Addresses come
-     * from the user's account and the order's account; contacts from the order's account.
+     * Address and contact choices, plus each site's current ones when they're outside the lists. Both come
+     * from the order's account (the selected organization).
      */
-    private static void addOptions(OrderDetail detail, Set<Id> addressAccountIds, Id accountId, Id userId, List<Order_Allocation__c> sites) {
+    private static void addOptions(OrderDetail detail, Id accountId, List<Order_Allocation__c> sites) {
         Set<Id> addressIds = new Set<Id>();
-        for (Shipping_Address__c address : OrderAllocationDataService.getShippingAddresses(addressAccountIds, userId)) {
+        for (Shipping_Address__c address : OrderAllocationDataService.getShippingAddresses(new Set<Id>{ accountId })) {
             detail.shippingAddresses.add(new Option(address.Id, formatAddress(address), null));
             addressIds.add(address.Id);
         }
